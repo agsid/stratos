@@ -291,9 +291,12 @@ body.collapsed .wslist, body.collapsed #addWs, body.collapsed #themeBtn,
 body.collapsed .tab .title, body.collapsed .tab .close, body.collapsed .tab .audio, body.collapsed .newtab span { display: none !important; }
 body.collapsed .topbar { justify-content: center; padding: 0; width: 100%; }
 body.collapsed .nav { margin: 0; }
-/* the puzzle stacks under reload; clicking it opens the sidebar with the extensions list */
-body.collapsed .topbar:has(#extActions:not([hidden])) { flex-direction: column; height: auto; gap: 2px; }
-body.collapsed #extActions { order: 2; margin: 0; }
+/* The puzzle sits at the bottom of the strip, just above Settings, so the top row is as tall
+   collapsed as hover-expanded and the tabs don't move. Clicking it opens the sidebar with the
+   extensions list. */
+body.collapsed #extActions { position: absolute; left: 50%; bottom: 46px; margin: 0; transform: translateX(-50%); }
+body.collapsed #extActions:hover { transform: translateX(-50%) scale(1.1); }
+body.collapsed #sidebar:has(#extActions:not([hidden])) .bottombar { padding-top: 36px; }
 /* Every row keeps the same height collapsed and hover-expanded, so the tabs never move
    under the pointer when the card widens: the URL bar shrinks to its shield button, the
    divider keeps its space, and Essentials show when it expands on hover. Collapsed, they
