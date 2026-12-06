@@ -471,13 +471,6 @@
           <label class="switch"><input type="checkbox" data-key="school"><span></span></label>
         </div>
         <div class="row">
-          <div class="label"><b>Schedule</b><small id="schoolSrcNote"></small></div>
-          <select id="schoolSource">
-            <option value="app">School Schedule app (live)</option>
-            <option value="wilton">Wilton High School (Stratos' copy)</option>
-          </select>
-        </div>
-        <div class="row">
           <div class="label"><b>Countdown in the island</b><small>A small pill at the top of the page during class, when nothing is playing.</small></div>
           <label class="switch"><input type="checkbox" data-key="schoolIsland"><span></span></label>
         </div>
@@ -499,7 +492,7 @@
           </div>
         </div>
         <div class="row" id="resyncRow">
-          <div class="label"><b>Start over from this computer</b><small>Replace Stratos' copy with the School Schedule app's data (or the built-in Wilton schedule if the app isn't installed).</small></div>
+          <div class="label"><b>Start over</b><small>Go back to the built-in Wilton High School schedule. Your class names, colors and days off are cleared.</small></div>
           <button class="btn" id="schoolResync">Reset</button>
         </div>
       </div>
@@ -553,6 +546,10 @@
         <div class="row">
           <div class="label"><b>Setup</b><small>Go through the welcome steps again: import, colors, tabs and your buddy.</small></div>
           <button class="btn" id="welcomeBtn">Run setup</button>
+        </div>
+        <div class="row">
+          <div class="label"><b>Everything Stratos can do</b><small>Every feature, how to use it, and the keyboard shortcuts.</small></div>
+          <a class="btn" href="stratos://features/" style="text-decoration:none;display:inline-grid;place-items:center">All features</a>
         </div>
       </div>
     </section>
@@ -782,11 +779,6 @@
       SC = info || await api.school();
       if (!SC) return;
       const on = I?.settings?.school;
-      $('#schoolSource').value = I?.settings?.schoolSource || 'wilton';
-      $('#schoolSource').querySelector('[value=app]').disabled = !SC.appFound;
-      $('#schoolSrcNote').textContent = SC.editable
-        ? 'Stratos\'s own copy of the Wilton bell schedule. Edit it below.'
-        : SC.appFound ? 'Read from the School Schedule app on this computer, and kept in sync. Edit classes and days off in that app.' : 'The School Schedule app isn\'t installed.';
       const st = SC.state;
       const fmt = (sec) => { const m = Math.ceil(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`; };
       $('#schoolNow').textContent = !on ? 'On the new tab page.'
@@ -796,7 +788,6 @@
               : st.state === 'before' ? `Today is ${st.dayLabel} day. ${st.next.name} first.`
                 : st.nextDate ? `No class now. Next school day: ${new Date(`${st.nextDate}T00:00`).toLocaleDateString([], { weekday: 'long' })}${st.nextLabel ? ` (${st.nextLabel})` : ''}.` : 'No class now.';
       for (const id of ['#todayRow', '#classesRow', '#daysOffRow', '#resyncRow']) $(id).hidden = !on || !SC.editable;
-      $('#schoolSource').closest('.row').hidden = !on;
       $('[data-key=schoolIsland]').closest('.row').hidden = !on;
       if (!on || !SC.editable) return;
 
@@ -836,7 +827,6 @@
         offs.append(row);
       });
     }
-    $('#schoolSource').onchange = async (e) => { await set('schoolSource', e.target.value); renderSchool(); };
     $('#offAdd').onclick = async () => {
       const start = $('#offStart').value;
       if (!start) return;

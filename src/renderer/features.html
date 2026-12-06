@@ -1,0 +1,222 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Stratos features</title>
+  <link rel="icon" href="stratos://assets/icon.png">
+  <style>
+    :root { --bg: #11131b; --fg: #ecebf2; --muted: rgba(236,235,242,.58); --card: rgba(255,255,255,.045); --line: rgba(255,255,255,.08);
+      --teal: #5DCAA5; --sky: #85B7EB; --blue: #378ADD; --accent: #85B7EB; }
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font: 14.5px/1.55 "Inter", system-ui, sans-serif; color: var(--fg); display: flex; overflow: hidden;
+      background: radial-gradient(900px 520px at 85% -10%, rgba(55,138,221,.22), transparent 70%), radial-gradient(700px 420px at 10% 110%, rgba(93,202,165,.12), transparent 70%), var(--bg);
+    }
+    nav { width: 240px; flex: none; padding: 30px 14px; border-right: 1px solid var(--line); overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; margin: 0 8px 18px; }
+    .brand img { width: 34px; height: 34px; }
+    .brand b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -.2px; }
+    .brand small { color: var(--muted); font-size: 11.5px; }
+    .search { position: relative; display: block; margin: 0 2px 14px; }
+    .search svg { position: absolute; left: 13px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+    .search input { width: 100%; height: 38px; padding: 0 14px 0 36px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--fg); font: inherit; font-size: 13.5px; outline: none; transition: border-color .15s, box-shadow .2s; }
+    .search input:focus { border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+    nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; color: var(--muted); text-decoration: none; font-size: 13.5px; }
+    nav a:hover { background: var(--card); color: var(--fg); }
+    nav a.on { background: rgba(255,255,255,.09); color: var(--fg); }
+    nav a span { margin-left: auto; font-size: 11px; opacity: .6; font-variant-numeric: tabular-nums; }
+    .ni { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    main { flex: 1; overflow-y: auto; padding: 40px 52px 90px; scroll-behavior: smooth; }
+    .wrap { max-width: 860px; }
+    header h1 { font-size: 30px; letter-spacing: -.6px; margin: 0 0 6px; }
+    header h1 em { font-style: normal; background: linear-gradient(90deg, var(--teal), var(--sky), var(--blue)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    header p { color: var(--muted); margin: 0 0 30px; max-width: 620px; }
+    section { margin-bottom: 38px; scroll-margin-top: 24px; }
+    h2 { display: flex; align-items: center; gap: 10px; font-size: 19px; letter-spacing: -.3px; margin: 0 0 4px; }
+    h2 .ni { width: 20px; height: 20px; color: var(--sky); }
+    .lead { color: var(--muted); margin: 0 0 14px; font-size: 13.5px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+    .f { padding: 14px 16px 13px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); transition: border-color .15s, background .15s; }
+    .f:hover { border-color: rgba(133,183,235,.3); background: rgba(255,255,255,.06); }
+    .f b { display: block; font-size: 14px; font-weight: 650; margin-bottom: 3px; }
+    .f p { margin: 0; color: var(--muted); font-size: 13px; }
+    .how { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+    kbd { font: 600 11px/1 ui-monospace, "JetBrains Mono", monospace; padding: 4px 7px; border-radius: 6px; background: rgba(255,255,255,.08); border: 1px solid var(--line); color: var(--fg); }
+    .how a { font-size: 11.5px; color: var(--sky); text-decoration: none; padding: 3px 9px; border-radius: 999px; background: rgba(133,183,235,.1); }
+    .how a:hover { background: rgba(133,183,235,.2); }
+    .keys { display: grid; grid-template-columns: 1fr auto; gap: 0; border-radius: 14px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+    .keys div { padding: 9px 16px; border-top: 1px solid var(--line); font-size: 13.5px; }
+    .keys div:nth-child(-n+2) { border-top: 0; }
+    .keys div:nth-child(even) { text-align: right; }
+    mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+    .hide { display: none !important; }
+    .none { color: var(--muted); padding: 40px 0; text-align: center; }
+    @media (max-width: 760px) { nav { display: none; } main { padding: 28px 22px 80px; } }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="brand"><img src="stratos://assets/logo.svg" alt=""><div><b>Stratos</b><small>Calm interface. Layered protection.</small></div></div>
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search features" autocomplete="off" spellcheck="false"></label>
+    <div id="toc"></div>
+  </nav>
+  <main>
+    <div class="wrap">
+      <header>
+        <h1>Everything <em>Stratos</em> can do</h1>
+        <p>A calm, private browser for school and everything else. Here's every feature, how to use it, and where to change it.</p>
+      </header>
+      <div id="list"></div>
+      <div class="none hide" id="none">Nothing matches that. Try another word.</div>
+    </div>
+  </main>
+  <script>
+    // [title, description, how-to] per feature; how-to items: "k:Ctrl T" (keys) or "s:Label|section" (Settings link).
+    const I = {
+      browse: '<path d="M4 6h16v12H4zM4 10h16"/>',
+      shield: '<path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/>',
+      school: '<path d="M3 9l9-5 9 5-9 5zM7 11.5V16c0 1 2.2 2.5 5 2.5s5-1.5 5-2.5v-4.5"/>',
+      buddy: '<circle cx="12" cy="12" r="8"/><path d="M9.5 10.5v1M14.5 10.5v1M9.5 15c1.4 1 3.6 1 5 0"/>',
+      tabs: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M8 5v4"/>',
+      puzzle: '<path d="M10 4.5a2 2 0 1 1 4 0V6h3a1 1 0 0 1 1 1v3h-1.5a2 2 0 1 0 0 4H18v3a1 1 0 0 1-1 1h-3v-1.5a2 2 0 1 0-4 0V18H7a1 1 0 0 1-1-1v-3h1.5a2 2 0 1 0 0-4H6V7a1 1 0 0 1 1-1h3z"/>',
+      code: '<path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"/><rect x="3" y="4" width="18" height="16" rx="2.5"/>',
+      paint: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.3 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+      box: '<path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8"/>',
+      keys: '<path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/>',
+    };
+    const SECTIONS = [
+      { id: 'browsing', icon: 'browse', title: 'Searching and browsing', lead: 'Get where you are going fast, without a cluttered toolbar.', items: [
+        ['Search box over the page', 'A search popup opens over whatever you are reading: suggestions, your open tabs, history and top sites, each with its icon.', ['k:Ctrl T']],
+        ['Go straight to sites you know', 'Type a site you have been to, like "youtube", and press Enter to go right there instead of searching.', ['k:Ctrl L']],
+        ['Suggestions with icons', 'Every suggestion shows the site\'s icon; searches show a magnifying glass. Suggestions come from your search engine and can be turned off.', ['s:Search|search']],
+        ['New tab page', 'A clock, a search box with suggestions, your school day and how many ads and trackers have been blocked. No ads, no news feed.', ['k:Ctrl T', 's:New tab opens…|tabs']],
+        ['Find in page', 'Search the page you are on, with a count of matches.', ['k:Ctrl F']],
+        ['Zoom', 'Make a page bigger or smaller; Stratos remembers it for the site.', ['k:Ctrl +', 'k:Ctrl −', 'k:Ctrl 0']],
+        ['Downloads and history', 'Both live in the sidebar, under the tab list, one click away.', []],
+        ['Memory saver', 'Tabs you have not used for a while are put to sleep to free memory, and wake up when you click them.', ['s:Performance|performance']],
+      ] },
+      { id: 'tabs', icon: 'tabs', title: 'Tabs and workspaces', lead: 'Keep school, projects and fun apart, and keep your favorite sites close.', items: [
+        ['Vertical tabs', 'Tabs sit in a floating sidebar with their full titles. Collapse it to icons, or hide it and let it slide out when you hover the edge.', ['k:Ctrl B', 's:Sidebar|sidebar']],
+        ['Tabs on top', 'Prefer tabs in a row above the page? Switch the layout any time.', ['s:Tabs|tabs']],
+        ['Essentials', 'Pin the sites you use every day. In the sidebar they are big icons; with tabs on top they become a bookmarks bar under the address bar. Closing one just puts it to sleep.', ['k:Ctrl Shift D']],
+        ['Workspaces', 'Separate sets of tabs, each with its own name, emoji (pick one from the spinning emoji globe) and color.', ['s:Workspaces|workspaces']],
+        ['Split view', 'Drag a tab onto the middle of another and they sit side by side. Each half has a button to go full size again.', []],
+        ['Tab groups', 'Shift+click tabs, then group them and name the group. Right-click a group to rename, recolor, collapse or move it to a new workspace.', ['k:Ctrl G']],
+        ['Reopen closed tabs', 'Closed one by accident? Bring it back.', ['k:Ctrl Shift T']],
+      ] },
+      { id: 'privacy', icon: 'shield', title: 'Privacy and protection', lead: 'Layered protection that is on from the very first page.', items: [
+        ['Ad and tracker blocking', 'Built-in filter lists block ads and trackers on every site. The shield shows how many were blocked on the page.', ['s:Privacy & Shields|privacy']],
+        ['Shields per site', 'If a site breaks, turn Shields down for just that site from the shield in the address bar.', ['k:Ctrl Shift S']],
+        ['Cookie banners hidden', '"Accept cookies" pop-ups are hidden for you.', []],
+        ['Third-party cookies blocked', 'Other companies cannot follow you from site to site with cookies. Sign-in providers like Google keep what they need.', []],
+        ['Tracking links cleaned', 'Tracking bits like utm_ and fbclid are removed from links before the page loads.', []],
+        ['Global Privacy Control', 'Every site is told you do not want your data sold or shared.', []],
+        ['Password manager', 'Saves your sign-ins, locked with your computer\'s keyring. Import and export CSV files.', ['s:Passwords|passwords']],
+        ['Google sign-in that works', '"Sign in with Google" works on more sites, including in pop-ups and redirects.', []],
+        ['Dark mode for every site', 'Turn any bright site dark.', ['s:Look & Feel|look']],
+      ] },
+      { id: 'school', icon: 'school', title: 'School', lead: 'Your class schedule, built into the browser.', items: [
+        ['Today\'s classes', 'The new tab page shows which class is on, how long is left and the rest of your day, with each class in its color.', ['s:School|school']],
+        ['Class countdown', 'A small pill at the top of the page counts down to the end of class.', ['s:School|school']],
+        ['Letter days', 'Rotating A/B/C/D days are worked out for you. If the letter is wrong (snow day, assembly), set today\'s and the rest follows.', ['s:Today is…|school']],
+        ['Days off', 'Add holidays and breaks so the rotation skips them.', ['s:Days off|school']],
+        ['Your own copy', 'Stratos keeps its own copy of your schedule, starting from the Wilton High School bell times. Name your classes and pick their colors.', ['s:Classes|school']],
+      ] },
+      { id: 'buddy', icon: 'buddy', title: 'Your buddy', lead: 'A little friend at the top of the page that is actually useful.', items: [
+        ['Follows your cursor', 'It watches what you are doing, shows the time, blinks, hops when something goes well and gets sleepy late at night.', ['s:Buddy|buddy']],
+        ['Hover for more', 'The date, your next class, a focus timer and the screenshot button.', []],
+        ['Focus timer', 'Start a timer from the buddy; a yellow ring around the pill shows how much time is left.', []],
+        ['Music and videos', 'While something plays, the pill shows what it is with play, pause and skip.', []],
+        ['Messages from the pill', 'Notices grow out of the pill, like "Copied" when you copy text.', []],
+        ['Stretch breaks', 'A gentle reminder to look away and stretch, every 40 minutes by default.', ['s:Buddy|buddy']],
+        ['Make it yours', 'Pick its shape (ball, cube, pill, hexagon), eyes and color.', ['s:Buddy|buddy']],
+      ] },
+      { id: 'extensions', icon: 'puzzle', title: 'Extensions', lead: 'Add what you need from the Chrome Web Store.', items: [
+        ['Chrome Web Store', 'Install extensions straight from the Chrome Web Store.', ['s:Extensions|extensions']],
+        ['One extensions button', 'All your extensions live behind the puzzle button. Click one to run it, right-click it for its options.', []],
+        ['Side panels', 'Extensions that open a sidebar in Chrome dock a panel to the right of the page, with buttons to reload or close it.', []],
+        ['Extensions that act for you', 'Extensions that click and type for you can control a normal web page tab (never Stratos\' own pages), and Stratos tells you when one starts.', []],
+      ] },
+      { id: 'dev', icon: 'code', title: 'Developer tools', lead: 'For when you are building websites.', items: [
+        ['Developer mode', 'Your buddy turns into a toolbar: phone and tablet sizes, rotate, console, screenshot and hard reload.', ['k:Ctrl D']],
+        ['Console', 'Chrome\'s developer tools, docked under the page.', ['k:F12']],
+        ['Area screenshots', 'Drag over part of the page to copy or save a screenshot.', ['k:Ctrl Shift X']],
+      ] },
+      { id: 'look', icon: 'paint', title: 'Look and feel', lead: 'Calm by default, and yours to change.', items: [
+        ['Background gradients', 'Soft (follows each workspace\'s color), Aurora, Sunset, Ocean, Forest and Candy.', ['s:Look & Feel|look']],
+        ['Accent colors', 'Each workspace can have its own color.', ['s:Look & Feel|look']],
+        ['Layout', 'Sidebar on the left or right, rounded corners, margins around the page, and what the collapsed sidebar shows.', ['s:Sidebar|sidebar']],
+      ] },
+      { id: 'setup', icon: 'box', title: 'Setup and updates', lead: 'Easy to start, and it keeps itself up to date.', items: [
+        ['Bring your stuff', 'Import history, bookmarks and saved passwords from Chrome, Brave, Edge, Vivaldi, Opera, Firefox and Zen.', ['s:Import data|import']],
+        ['Welcome setup', 'Import, colors, tab layout and your buddy in a minute. Run it again any time.', ['s:About|about']],
+        ['Automatic updates', 'New versions download in the background and install the next time you close Stratos. You are told what changed.', ['s:About|about']],
+      ] },
+    ];
+    const KEYS = [
+      ['Search box over the page', 'Ctrl T'], ['Focus the address bar', 'Ctrl L'], ['Close tab', 'Ctrl W'], ['Reopen closed tab', 'Ctrl Shift T'],
+      ['Next / previous tab', 'Ctrl Tab'], ['Go to tab 1–8 / last', 'Ctrl 1–9'], ['Find in page', 'Ctrl F'], ['Collapse / expand sidebar', 'Ctrl B'],
+      ['Add to / remove from Essentials', 'Ctrl Shift D'], ['Shields for this site', 'Ctrl Shift S'], ['Screenshot an area', 'Ctrl Shift X'],
+      ['Developer mode', 'Ctrl D'], ['Console', 'F12'], ['Back / forward', 'Alt ← / →'], ['Reload', 'Ctrl R'],
+      ['Zoom in / out / reset', 'Ctrl + / − / 0'], ['Settings', 'Ctrl ,'], ['Quit', 'Ctrl Q'],
+    ];
+
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const ic = (k) => `<svg class="ni" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+    const kb = (s) => s.split(' ').map((x) => (x === '/' ? ' / ' : `<kbd>${esc(x)}</kbd>`)).join(' ');
+    const how = (h) => h.map((x) => (x.startsWith('k:') ? `<span>${kb(x.slice(2))}</span>`
+      : `<a href="stratos://settings/#${esc(x.slice(2).split('|')[1])}">Settings › ${esc(x.slice(2).split('|')[0])}</a>`)).join('');
+    const list = document.getElementById('list');
+    list.innerHTML = SECTIONS.map((s) => `<section id="${s.id}"><h2>${ic(s.icon)}${esc(s.title)}</h2><p class="lead">${esc(s.lead)}</p><div class="grid">`
+      + s.items.map(([t, d, h]) => `<div class="f"><b>${esc(t)}</b><p>${esc(d)}</p>${h.length ? `<div class="how">${how(h)}</div>` : ''}</div>`).join('')
+      + '</div></section>').join('')
+      + `<section id="keys"><h2>${ic('keys')}Keyboard shortcuts</h2><p class="lead">On a Mac, use Cmd instead of Ctrl.</p><div class="keys">`
+      + KEYS.map(([a, k]) => `<div class="k">${esc(a)}</div><div>${kb(k)}</div>`).join('') + '</div></section>';
+    document.getElementById('toc').innerHTML = [...SECTIONS.map((s) => [s.id, s.icon, s.title, s.items.length]), ['keys', 'keys', 'Shortcuts', KEYS.length]]
+      .map(([id, i, t, n]) => `<a href="#${id}" data-id="${id}">${ic(i)}${esc(t)}<span>${n}</span></a>`).join('');
+
+    // search: filter cards (and shortcut rows), highlight the words
+    const q = document.getElementById('q');
+    const cards = [...document.querySelectorAll('.f')];
+    const keyRows = [...document.querySelectorAll('.keys .k')];
+    const orig = new Map();
+    for (const n of [...cards.map((c) => [c.querySelector('b'), c.querySelector('p')]).flat(), ...keyRows]) orig.set(n, n.innerHTML);
+    const mark = (n, re) => { n.innerHTML = re ? orig.get(n).replace(/(^|>)([^<]*)/g, (m, a, txt) => a + txt.replace(re, '<mark>$&</mark>')) : orig.get(n); };
+    q.addEventListener('input', () => {
+      const v = q.value.trim().toLowerCase();
+      const re = v ? new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : null;
+      let shown = 0;
+      for (const c of cards) {
+        const hit = !v || c.textContent.toLowerCase().includes(v);
+        c.classList.toggle('hide', !hit);
+        mark(c.querySelector('b'), hit ? re : null); mark(c.querySelector('p'), hit ? re : null);
+        if (hit) shown++;
+      }
+      for (const k of keyRows) {
+        const hit = !v || k.textContent.toLowerCase().includes(v) || k.nextElementSibling.textContent.toLowerCase().includes(v);
+        k.classList.toggle('hide', !hit); k.nextElementSibling.classList.toggle('hide', !hit);
+        mark(k, hit ? re : null);
+        if (hit) shown++;
+      }
+      for (const s of document.querySelectorAll('section')) s.classList.toggle('hide', !s.querySelector('.f:not(.hide), .k:not(.hide)'));
+      document.getElementById('none').classList.toggle('hide', shown > 0);
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); q.focus(); q.select(); }
+      if (e.key === 'Escape' && document.activeElement === q) { q.value = ''; q.dispatchEvent(new Event('input')); }
+    });
+
+    // highlight the section in view
+    const main = document.querySelector('main');
+    const links = [...document.querySelectorAll('#toc a')];
+    const spy = () => {
+      let cur = links[0]?.dataset.id;
+      for (const s of document.querySelectorAll('section:not(.hide)')) if (s.getBoundingClientRect().top < 140) cur = s.id;
+      links.forEach((a) => a.classList.toggle('on', a.dataset.id === cur));
+    };
+    main.addEventListener('scroll', spy, { passive: true });
+    spy();
+  </script>
+</body>
+</html>

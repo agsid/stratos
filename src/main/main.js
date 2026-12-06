@@ -123,7 +123,7 @@ let settings = {
   blockAds: true, blockCookies: true, stripParams: true, gpc: true,
   // performance / dev
   unloadAfter: 30, devRing: true, suggestions: true, islandMedia: true,
-  school: fs.existsSync(school.appDataFile()), schoolSource: fs.existsSync(school.appDataFile()) ? 'app' : 'wilton', schoolIsland: true,
+  school: false, schoolSource: 'wilton', schoolIsland: true,
   passwordsOffer: true, islandBuddy: true, breakEvery: 40,
   buddyShape: 'Ball', buddyEyes: 'Slant', buddyColor: '#f3f2f8', buddyGlow: true,
 };
@@ -905,6 +905,7 @@ function restoreState() {
     settings = { ...settings, ...rest };
     if (!('islandBuddy' in rest)) settings.schoolIsland = true; // class pill is on by default since the buddy
     shieldsOff = new Set(off || []);
+    migrateSchoolSource();
   }
   applyTheme();
   workspaces = data?.workspaces?.length ? data.workspaces : [{ id: 'w1', name: 'Home', icon: '🏠', color: WS_COLORS[0] }];
@@ -1173,13 +1174,20 @@ async function paletteQuery(q) {
 }
 
 // ---------------------------------------------------------------- school schedule
-// Source "app": the School Schedule app's own data file, read live (re-read when it changes).
-// Source "wilton": Stratos' own copy, started from the app's data on this computer when it's
-// installed, otherwise from the built-in Wilton bell schedule. Only Stratos' copy is edited here.
+// Stratos keeps its own copy of the schedule (school.json), started from the built-in Wilton
+// bell schedule and filled in from PowerSchool or by hand. Nothing else is read live.
 const SCHOOL_FILE = path.join(USER, 'school.json');
 let schoolCache = { key: '', data: null };
-function schoolFile() {
-  return settings.schoolSource === 'app' && fs.existsSync(school.appDataFile()) ? school.appDataFile() : SCHOOL_FILE;
+function schoolFile() { return SCHOOL_FILE; }
+// Older versions could read the School Schedule app's file live: copy it once, then never again.
+function migrateSchoolSource() {
+  if (settings.schoolSource !== 'app') return;
+  try {
+    const raw = JSON.parse(fs.readFileSync(school.appDataFile(), 'utf8'));
+    writeSchool(school.normalize(raw));
+  } catch { /* app gone: Stratos' copy (or the Wilton preset) it is */ }
+  settings.schoolSource = 'wilton';
+  save();
 }
 function schoolData() {
   const file = schoolFile();
@@ -1195,9 +1203,7 @@ function schoolData() {
   return schoolCache.data;
 }
 function seedSchool() {
-  let raw = null;
-  try { raw = JSON.parse(fs.readFileSync(school.appDataFile(), 'utf8')); } catch { /* app not installed */ }
-  raw = school.normalize(raw || school.wilton());
+  const raw = school.normalize(school.wilton());
   writeSchool(raw);
   return raw;
 }
@@ -1212,7 +1218,6 @@ function schoolState() {
 }
 // The settings page's editor: class names/colors, days off, and "today is…" (Stratos' copy only).
 function schoolEdit(a) {
-  if (settings.schoolSource !== 'wilton') return false;
   const d = schoolData();
   const data = JSON.parse(JSON.stringify(d));
   if (Array.isArray(a.classes)) {
@@ -1238,11 +1243,9 @@ function schoolEdit(a) {
   return true;
 }
 function schoolInfo() {
-  const appFile = school.appDataFile();
   const data = (() => { try { return schoolData(); } catch { return null; } })();
   return {
-    appFound: fs.existsSync(appFile), appFile, file: schoolFile(),
-    editable: settings.schoolSource === 'wilton',
+    file: SCHOOL_FILE, editable: true, imported: data?.imported || null,
     school: data && { name: data.school.name, dayLabels: data.school.dayLabels || [], daysOff: data.school.daysOff || [] },
     classes: data ? data.classes : [],
     state: schoolState(),
@@ -2579,6 +2582,7 @@ if (!app.requestSingleInstanceLock()) {
       if (hostname === 'newtab') return net.fetch(pathToFileURL(page('newtab.html')).toString());
       if (hostname === 'settings') return net.fetch(pathToFileURL(page('settings.html')).toString());
       if (hostname === 'welcome') return net.fetch(pathToFileURL(page('welcome.html')).toString());
+      if (hostname === 'features') return net.fetch(pathToFileURL(page('features.html')).toString());
       // the app's own icons (tab favicons for the new tab page and Settings), nothing else
       if (hostname === 'assets') {
         const name = new URL(req.url).pathname.slice(1);
