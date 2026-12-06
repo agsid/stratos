@@ -150,9 +150,13 @@ function dayType(data, d) {
 
 const classByKey = (data, key) => data.classes.find((c) => c.key === key) || null;
 
+// A plan may cover only some dates (from <= day < to), e.g. one per semester; an undated
+// plan for the same day is the fallback.
 function classForSlot(data, d, slot) {
   const dn = dayNumber(data, d);
-  const plan = data.plans.find((p) => p.day === dn);
+  const key = iso(d);
+  const plan = data.plans.find((p) => p.day === dn && (p.from || p.to) && (!p.from || p.from <= key) && (!p.to || key < p.to))
+    || data.plans.find((p) => p.day === dn && !p.from && !p.to);
   return plan && slot > 0 && slot <= plan.slots.length ? classByKey(data, plan.slots[slot - 1]) : null;
 }
 
@@ -172,7 +176,7 @@ function periodsFor(data, d) {
     const q = { ...p, classKey: null, color: null };
     if (p.kind === 'class' && p.slot) {
       const c = classForSlot(data, d, p.slot);
-      if (c) Object.assign(q, { name: c.name + (p.part ? ` (${p.part})` : ''), classKey: c.key, color: c.colorHex });
+      if (c) Object.assign(q, { name: c.name, classKey: c.key, color: c.colorHex, room: c.room || null, teacher: c.teacher || null });
       if (wavesOn && p.slot === lunch.classSlot) {
         const per = lunch.wavePerDay?.length ? lunch.wavePerDay[(dn - 1) % lunch.wavePerDay.length] : 0;
         const w = lunch.waves[Math.min(per, lunch.waves.length - 1)];
@@ -180,6 +184,11 @@ function periodsFor(data, d) {
       }
     }
     out.push(q);
+  }
+  // "(1/2)", "(2/2)" only when one class fills both halves of a split block.
+  for (const q of out) {
+    if (q.part && q.classKey && out.filter((x) => x.part && x.classKey === q.classKey).length > 1) q.name = `${q.name} (${q.part})`;
+    else if (q.part && !q.classKey) q.name = `${q.name} (${q.part})`;
   }
   return out.sort((a, b) => a.start - b.start);
 }
@@ -194,7 +203,7 @@ function nowState(data, now = new Date()) {
   const d = dayOnly(now);
   const secs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   const ps = periodsFor(data, d);
-  const slim = (p) => p && { name: p.name, start: p.start, end: p.end, kind: p.kind, color: p.color };
+  const slim = (p) => p && { name: p.name, start: p.start, end: p.end, kind: p.kind, color: p.color, classKey: p.classKey || null, room: p.room || null };
   const st = {
     state: 'off', current: null, next: null, seconds: 0, progress: 0,
     periods: ps.map(slim), dayLabel: ps.length ? dayLabel(data, dayNumber(data, d)) : null,
@@ -223,4 +232,121 @@ function nowState(data, now = new Date()) {
   return st;
 }
 
-module.exports = { appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };
+// ---------------------------------------------------------------- PowerSchool import
+// The student portal's class list: one row per course with Exp. (the blocks and days, like
+// "1x-1y(A,C) 2x(B)"), Term, Course #, Course Name, Teacher, Room, Enroll and Leave dates.
+// `rows` is the table's cell text, header row included when there is one.
+const SLOT_RE = /([0-9]+[xy](?:-[0-9]+[xy])?|ADV|NC)\(([A-Z,\-]+)\)/g;
+function expandDays(str) {
+  if (/^[A-Z]-[A-Z]$/.test(str)) {
+    const out = [];
+    for (let c = str.charCodeAt(0); c <= str.charCodeAt(2); c++) out.push(String.fromCharCode(c));
+    return out;
+  }
+  return str.split(',').map((x) => x.trim()).filter(Boolean);
+}
+function parseSlots(str) {
+  const out = [];
+  let m;
+  SLOT_RE.lastIndex = 0;
+  while ((m = SLOT_RE.exec(String(str || '')))) out.push({ key: m[1], days: expandDays(m[2]) });
+  return out;
+}
+const mdyToIso = (str) => {
+  const m = String(str || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null;
+};
+function parsePowerSchool(rows) {
+  const clean = (rows || []).filter(Array.isArray).map((r) => r.map((c) => String(c ?? '').replace(/\s+/g, ' ').trim()));
+  // Column positions from the header when there is one, else PowerSchool's usual order.
+  let col = { exp: 0, term: 1, code: 2, title: 3, teacher: 4, room: 5, start: 6, end: 7 };
+  const head = clean.find((r) => r.some((c) => /^exp/i.test(c)) && r.some((c) => /course/i.test(c)));
+  if (head) {
+    const find = (re, dflt) => { const i = head.findIndex((c) => re.test(c)); return i >= 0 ? i : dflt; };
+    col = {
+      exp: find(/^exp/i, 0), term: find(/^term/i, 1), code: find(/course\s*(#|no|num|code)/i, 2), title: find(/course\s*name|^course$|description/i, 3),
+      teacher: find(/teacher/i, 4), room: find(/room/i, 5), start: find(/enroll|start/i, 6), end: find(/leave|end|drop/i, 7),
+    };
+  }
+  const courses = [];
+  for (const r of clean) {
+    if (r === head) continue;
+    const slots = parseSlots(r[col.exp]);
+    const title = (r[col.title] || '').replace(/\s*(Email|Details about).*$/i, '').trim();
+    if (!slots.length || !title) continue;
+    // Teacher cells often read "Last, First" plus an email link label.
+    const teacher = (r[col.teacher] || '').replace(/\s*Email.*$/i, '').replace(/^(.+?),\s*(.+)$/, '$2 $1').trim();
+    courses.push({
+      slots, title: title.slice(0, 60), term: r[col.term] || '', code: (r[col.code] || '').slice(0, 20),
+      teacher: teacher.slice(0, 60), room: (r[col.room] || '').slice(0, 20),
+      start: mdyToIso(r[col.start]), end: mdyToIso(r[col.end]),
+    });
+  }
+  return courses;
+}
+
+// Which Exp. key each bell-schedule row is, for the Wilton rotation ("1x-1y", "2x", "ADV").
+function rowKey(r) {
+  if (r[0] === 'ADV') return 'ADV';
+  if (r[3] === '1/2') return `${r[0]}x`;
+  if (r[3] === '2/2') return `${r[0]}y`;
+  return `${r[0]}x-${r[0]}y`;
+}
+const covers = (slotKey, row) => {
+  if (slotKey === row) return true;
+  const m = slotKey.match(/^(\d+)x-(\d+)y$/);
+  return !!m && m[1] === m[2] && (row === `${m[1]}x` || row === `${m[1]}y`);
+};
+// A tidy class name: "AP Chemistry (Honors) 2" stays, school codes in brackets go.
+const tidy = (t) => t.replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+
+// Builds Stratos' schedule data from the imported courses: one class per course (named,
+// colored, with teacher and room) and a plan per stretch of dates where the same courses meet
+// (one per semester, usually). Bell times and the letter-day rotation stay as they are.
+function fromCourses(courses, current) {
+  const base = normalize(current);
+  const letters = ['A', 'B', 'C', 'D'];
+  const classes = [];
+  const byId = new Map();
+  for (const c of courses) {
+    const id = `c-${(c.code || tidy(c.title)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)}`;
+    if (byId.has(id)) continue;
+    const cls = { key: id, name: tidy(c.title).slice(0, 40), colorHex: PALETTE[classes.length % PALETTE.length], teacher: c.teacher || '', room: c.room || '', imported: true };
+    byId.set(id, cls);
+    classes.push(cls);
+    c.key = id;
+  }
+  // Keep the plain "Block N" classes for slots no course fills (free periods).
+  for (const b of base.classes.filter((x) => !x.imported && !byId.has(x.key))) classes.push(b);
+  // Date stretches: split at every enroll/leave date.
+  const cuts = [...new Set(courses.flatMap((c) => [c.start, c.end]).filter(Boolean))].sort();
+  const spans = [];
+  if (cuts.length < 2) spans.push({ from: null, to: null });
+  else for (let i = 0; i < cuts.length - 1; i++) spans.push({ from: cuts[i], to: cuts[i + 1] });
+  const active = (c, day) => (!c.start || c.start <= day) && (!c.end || day < c.end);
+  const planFor = (day) => letters.map((L, idx) => ({
+    day: idx + 1,
+    slots: WILTON_ROWS[L].map((r) => {
+      const rk = rowKey(r);
+      const hit = courses.find((c) => (day == null || active(c, day)) && c.slots.some((sl) => sl.days.includes(L) && covers(sl.key, rk)));
+      return hit ? hit.key : (r[0] === 'ADV' ? 'adv' : `b${r[0]}`);
+    }),
+  }));
+  const plans = [];
+  let prev = null;
+  for (const sp of spans) {
+    const p = planFor(sp.from);
+    const sig = JSON.stringify(p);
+    if (prev && prev.sig === sig) { prev.to = sp.to; prev.items.forEach((x) => { x.to = sp.to; }); continue; }
+    const items = p.map((x) => ({ ...x, from: sp.from, to: sp.to }));
+    plans.push(...items);
+    prev = { sig, to: sp.to, items };
+  }
+  // Undated fallback: whatever meets today, or the first stretch.
+  const today = iso(new Date());
+  const span = spans.find((x) => (!x.from || x.from <= today) && (!x.to || today < x.to)) || spans[0];
+  plans.push(...planFor(span.from));
+  return { ...base, classes, plans, imported: { at: new Date().toISOString(), from: 'PowerSchool', courses: courses.length } };
+}
+
+module.exports = { parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };

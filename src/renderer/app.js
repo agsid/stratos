@@ -203,7 +203,11 @@ function closeTab(node, id) {
 }
 function essNode(t) {
   const n = el('div', `ess${t.id === S.activeId ? ' active' : ''}`);
-  n.append(favicon(t));
+  // Its name in the bookmarks-bar layout: the saved title, or the site's name for a bare address.
+  let name = t.pinTitle || t.title || '';
+  if (!name || /^[a-z]+:\/\//i.test(name)) { try { name = new URL(name || t.url).hostname.replace(/^www\./, ''); } catch { name = name || 'Untitled'; } }
+  n.append(favicon(t), el('span', 'etitle', name));
+  n.title = name;
   if (t.audible) n.append(el('i', 'dotplay'));
   tabEvents(n, t);
   return n;
@@ -408,7 +412,7 @@ function renderPanes() {
 let layoutTop = false;
 const homes = new Map();
 const TOP_PARTS = [
-  ['.winctl', 'r1'], ['#essentials', 'r1'], ['#tabs', 'r1'], ['#newtab', 'r1'],
+  ['.winctl', 'r1'], ['#essentials', 'r3'], ['#tabs', 'r1'], ['#newtab', 'r1'],
   ['.nav', 'r2'], ['.urlwrap', 'r2'], ['#extActions', 'r2'], ['#switcher', 'r2'], ['.bottombar', 'r2'],
   ['#shieldPanel', 'drawer'], ['#extPanel', 'drawer'], ['#themePanel', 'drawer'], ['#findbar', 'drawer'], ['#emojiPanel', 'drawer'],
   ['.view[data-view="media"]', 'drawer'], ['.view[data-view="downloads"]', 'drawer'], ['.view[data-view="history"]', 'drawer'],
@@ -421,8 +425,9 @@ function applyLayoutMode(top) {
     bar = el('div'); bar.id = 'topbar2';
     const r1 = el('div', 'trow r1');
     const r2 = el('div', 'trow r2');
+    const r3 = el('div', 'trow r3');
     const drawer = el('div', 'tdrawer');
-    bar.append(r1, r2, drawer);
+    bar.append(r1, r2, r3, drawer);
     document.body.prepend(bar);
   }
   for (const [sel, slot] of TOP_PARTS) {

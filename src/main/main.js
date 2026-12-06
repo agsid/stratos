@@ -747,6 +747,8 @@ function deleteWorkspace(wsId) {
 
 let contentRect = null;
 const TOP_BAR = 92;        // height of the two rows above the page with tabs on top
+const ESS_BAR = 32;        // the essentials row under them (a bookmarks bar), when there are any
+const topBarH = () => TOP_BAR + ([...tabs.values()].some((t) => t.pinned) ? ESS_BAR : 0);
 const TOP_DRAWER = 300;    // width of the drawer that slides in from the left in that layout
 const PANE_HEAD = 30;      // header above each tab in split view
 let topDrawer = false;
@@ -793,7 +795,8 @@ function layout() {
     // Tabs on top: two rows (tabs, then the toolbar) above the page; the drawer (panels,
     // media, downloads, history) slides in from the left and the page moves over for it.
     const dw = topDrawer ? TOP_DRAWER : 0;
-    b = { x: g + dw, y: TOP_BAR, width: Math.max(0, width - g * 2 - dw), height: Math.max(0, height - TOP_BAR - g) };
+    const tb = topBarH();
+    b = { x: g + dw, y: tb, width: Math.max(0, width - g * 2 - dw), height: Math.max(0, height - tb - g) };
   } else b = { x: left, y: g, width: Math.max(0, width - left - rightGap), height: Math.max(0, height - g * 2) };
   placeSidePanel(b);
   if (sidePanel && !htmlFullscreen) b = { ...b, width: Math.max(0, b.width - sidePanelWidth(b) - Math.max(g, 6)) };
@@ -848,6 +851,8 @@ function push() {
   if (pushTimer) return;
   pushTimer = setTimeout(() => {
     pushTimer = null;
+    // Pinning the first essential (or unpinning the last) adds or removes the bar's row.
+    if (settings.tabsLayout === 'top' && contentRect && !htmlFullscreen && contentRect.y !== topBarH()) layout();
     if (ui && !ui.webContents.isDestroyed()) ui.webContents.send('state', snapshot());
   }, 16);
 }
@@ -858,7 +863,7 @@ function snapshot() {
   return {
     tabs: order.map((id) => {
       const t = tabs.get(id);
-      return { id, title: t.title, url: t.url === NEWTAB ? '' : t.url, favicon: t.favicon, wsId: t.wsId, pinned: t.pinned, loading: t.loading, audible: t.audible, muted: t.muted, hadMedia: !!t.hadMedia && !!t.view, discarded: !t.view, groupId: t.groupId || null, splitWith: splitMate(t)?.id ?? null };
+      return { id, title: t.title, url: t.url === NEWTAB ? '' : t.url, favicon: t.favicon || (t.pinned && !t.view ? faviconFor(t.url) : null), wsId: t.wsId, pinned: t.pinned, pinTitle: t.pinned ? t.pinTitle || null : null, loading: t.loading, audible: t.audible, muted: t.muted, hadMedia: !!t.hadMedia && !!t.view, discarded: !t.view, groupId: t.groupId || null, splitWith: splitMate(t)?.id ?? null };
     }),
     activeId, activeWs, workspaces,
     sidebar: settings.sidebar, search: settings.search, searchEngines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])),
@@ -868,7 +873,7 @@ function snapshot() {
     downloads,
     ...settings, forceDarkActive, overlay,
     dev: settings.devRing && a ? devHost(a.url) : null, contentRect,
-    groups, panes: currentPanes, sidePanel: sidePanel ? { id: sidePanel.id, name: sidePanel.name, rect: sidePanel.head } : null, extSide: extSideIds(), topDrawer, topBar: TOP_BAR, topDrawerW: TOP_DRAWER,
+    groups, panes: currentPanes, sidePanel: sidePanel ? { id: sidePanel.id, name: sidePanel.name, rect: sidePanel.head } : null, extSide: extSideIds(), topDrawer, topBar: topBarH(), topDrawerW: TOP_DRAWER,
   };
 }
 

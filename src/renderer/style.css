@@ -96,6 +96,7 @@ body.right #sidebar { left: auto; right: var(--m); }
 .ess:active { transform: scale(.92); transition-duration: .1s; }
 .ess.active { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent), 0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent); }
 .ess img, .ess .letter { width: 22px; height: 22px; }
+.ess .etitle { display: none; }
 .ess .dotplay { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 
 /* ------------------------------------------------------------ url bar */
@@ -438,9 +439,17 @@ body.top #tabs .tab.drop-before::before { left: -3px; }
 body.top #tabs .tab.drop-after::after { right: -3px; }
 body.top #newtab { width: 34px; height: 34px; padding: 0; justify-content: center; flex: none; }
 body.top #newtab span, body.top #newtab .label { display: none; }
-body.top #essentials { display: flex; gap: 4px; flex: none; }
-body.top #essentials .ess { width: 34px; height: 34px; }
-body.top #essentials .ess img, body.top #essentials .ess .letter { width: 18px; height: 18px; }
+/* essentials as a bookmarks bar: icon + name chips in their own row under the toolbar */
+body.top .trow.r3 { top: 90px; height: 30px; }
+body.top .trow.r3:not(:has(.ess)) { display: none; }
+body.top #essentials { display: flex; gap: 2px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+body.top #essentials .ess { display: flex; align-items: center; flex: 0 1 auto; width: auto; max-width: 180px; height: 28px; padding: 0 10px 0 8px; gap: 7px; border-radius: 8px; background: transparent; }
+body.top #essentials .ess:hover { background: var(--hover); transform: none; }
+body.top #essentials .ess.active { background: var(--active, rgba(255,255,255,.12)); box-shadow: none; }
+body.top #essentials .ess img, body.top #essentials .ess .letter { width: 16px; height: 16px; flex: none; }
+body.top #essentials .ess .etitle { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+body.top #essentials .ess.active .etitle, body.top #essentials .ess:hover .etitle { color: var(--fg); }
+body.top #essentials .ess .dotplay { top: 4px; right: 4px; }
 body.top .trow.r2 .urlwrap { flex: 1 1 auto; min-width: 120px; }
 body.top .trow.r2 #extActions { flex: 0 1 auto; }
 body.top .trow.r2 .switcher { width: 150px; }
