@@ -97,6 +97,8 @@ if (location.href.startsWith('stratos://settings')) {
     schoolImport: (host) => ipcRenderer.invoke('settings:schoolImport', String(host || '')),
     schoolGuess: () => ipcRenderer.invoke('settings:schoolGuess'),
     onSchoolImported: (fn) => ipcRenderer.on('school-imported', (_e, d) => fn(d)),
+    pickNewtabBg: () => ipcRenderer.invoke('settings:pickNewtabBg'),
+    clearNewtabBg: () => ipcRenderer.invoke('settings:clearNewtabBg'),
     isDefault: () => ipcRenderer.invoke('settings:isDefault'),
     makeDefault: () => ipcRenderer.invoke('settings:makeDefault'),
     calendars: () => ipcRenderer.invoke('settings:calendars'),

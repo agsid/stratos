@@ -16,6 +16,15 @@
         var(--bg);
       display: grid; place-items: center;
     }
+    /* your own background (Settings › Look & Feel) */
+    .ntbg { position: fixed; inset: 0; z-index: -1; background-size: cover; background-position: center; opacity: 0; transition: opacity .5s; }
+    .ntbg.on { opacity: 1; }
+    .ntbg.blur { inset: -30px; filter: blur(14px); }
+    .ntdim { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+    body.pic .clock, body.pic .date { text-shadow: 0 2px 18px rgba(0,0,0,.45); }
+    body.pic .date { opacity: .8; }
+    body.pic input { background: rgba(10,10,14,.55); backdrop-filter: blur(14px); }
+    body.pic .school, body.pic .stat { background: rgba(10,10,14,.5); backdrop-filter: blur(14px); }
     main { width: min(580px, 88vw); margin-top: -10vh; text-align: center; }
     .clock { font-size: 72px; font-weight: 200; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
     .date { opacity: .5; margin-bottom: 32px; }
@@ -221,6 +230,25 @@
       document.getElementById('q').placeholder = `Search with ${i.search} or enter address`;
       if (i.bg) document.documentElement.style.setProperty('--bg', i.bg);
       if (i.ws?.color) document.documentElement.style.setProperty('--accent', i.ws.color);
+      const G = { aurora: 'linear-gradient(135deg, #3b1d7a, #0e7490)', sunset: 'linear-gradient(135deg, #9a3412, #9d174d)', ocean: 'linear-gradient(135deg, #1e3a8a, #0f766e)',
+        forest: 'linear-gradient(135deg, #14532d, #0c4a6e)', candy: 'linear-gradient(135deg, #9d174d, #5b21b6)', night: 'radial-gradient(1200px 700px at 70% 10%, #1e293b, #020617)' };
+      const b = i.ntBg;
+      if (b && b.kind !== 'none') {
+        const layer = document.createElement('div');
+        layer.className = `ntbg${b.kind === 'image' && b.blur ? ' blur' : ''}`;
+        const show = () => requestAnimationFrame(() => layer.classList.add('on'));
+        if (b.kind === 'image') {
+          const img = new Image();
+          img.onload = () => { layer.style.backgroundImage = `url("${b.url}")`; show(); };
+          img.src = b.url;
+          document.body.classList.add('pic');
+          const dim = document.createElement('div');
+          dim.className = 'ntdim';
+          dim.style.background = `rgba(0,0,0,${(b.dim || 0) / 100})`;
+          document.body.prepend(dim);
+        } else { layer.style.background = G[b.kind] || ''; show(); }
+        document.body.prepend(layer);
+      }
       renderSchool(i.school);
       if (i.totalBlocked) {
         document.getElementById('blocked').textContent = i.totalBlocked.toLocaleString();

@@ -128,6 +128,7 @@ let settings = {
   focusClass: false, focusBreaks: true, classSpaces: false,
   focusSites: ['tiktok.com', 'instagram.com', 'snapchat.com', 'x.com', 'twitter.com', 'facebook.com', 'reddit.com', 'twitch.tv', 'netflix.com', 'discord.com', 'roblox.com', 'pinterest.com'],
   calendars: [], calSchool: true, calAlerts: true,
+  ntBg: 'none', ntBgAt: 0, ntDim: 30, ntBlur: false,
   passwordsOffer: true, islandBuddy: true, breakEvery: 40,
   buddyShape: 'Ball', buddyEyes: 'Slant', buddyColor: '#f3f2f8', buddyGlow: true,
 };
@@ -146,6 +147,7 @@ const SCHEMA = {
   focusClass: isBool, focusBreaks: isBool, classSpaces: isBool,
   focusSites: (v) => Array.isArray(v) && v.length <= 100 && v.every((h) => typeof h === 'string' && /^[a-z0-9.-]{3,80}$/.test(h)),
   calSchool: isBool, calAlerts: isBool,
+  ntBg: oneOf('none', 'image', 'aurora', 'sunset', 'ocean', 'forest', 'candy', 'night'), ntDim: intIn(0, 80), ntBlur: isBool,
   islandBuddy: isBool, breakEvery: oneOf(0, 20, 30, 40, 60),
   buddyShape: oneOf('Ball', 'Cube', 'Pill', 'Hexagon', 'Hex flat'), buddyEyes: oneOf('Slant', 'Dots', 'Squares', 'Sleepy', 'Tall'),
   buddyColor: isColor, buddyGlow: isBool,
@@ -1395,6 +1397,34 @@ function calendarAlerts() {
   }
   if (calAlerted.size > 500) calAlerted.clear();
 }
+// ---------------------------------------------------------------- new tab background
+const NT_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'];
+const ntBgFile = () => NT_EXT.map((x) => path.join(USER, `newtab-bg.${x}`)).find((f) => fs.existsSync(f)) || null;
+async function pickNewtabBg() {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose a new tab background', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: NT_EXT }] });
+  const src = r.canceled ? null : r.filePaths[0];
+  if (!src) return { canceled: true };
+  const ext = path.extname(src).slice(1).toLowerCase();
+  if (!NT_EXT.includes(ext)) return { error: 'Pick a picture (JPG, PNG, WebP, GIF or AVIF).' };
+  try {
+    if (fs.statSync(src).size > 25 * 1024 * 1024) return { error: 'That picture is too big (over 25 MB).' };
+    for (const x of NT_EXT) fs.rmSync(path.join(USER, `newtab-bg.${x}`), { force: true });
+    fs.copyFileSync(src, path.join(USER, `newtab-bg.${ext}`));
+  } catch { return { error: 'Couldn\'t copy that picture.' }; }
+  settings.ntBg = 'image';
+  settings.ntBgAt = Date.now();
+  save(); push();
+  return { ok: true };
+}
+function clearNewtabBg() {
+  for (const x of NT_EXT) fs.rmSync(path.join(USER, `newtab-bg.${x}`), { force: true });
+  settings.ntBg = 'none';
+  settings.ntBgAt = 0;
+  save(); push();
+  return true;
+}
+const newtabBg = () => ({ kind: settings.ntBg === 'image' && !ntBgFile() ? 'none' : settings.ntBg, url: `stratos://newtab-bg/?v=${settings.ntBgAt}`, dim: settings.ntDim, blur: settings.ntBlur });
+
 // ---------------------------------------------------------------- tasks
 // Your own to-dos plus assignments from task feeds (Schoology). Checking one off is
 // remembered here; feeds never change.
@@ -2992,7 +3022,7 @@ function setupIpc() {
   const fromNewtab = (e) => e.sender.getURL().startsWith('stratos://');
   ipcMain.on('newtab:navigate', (e, text) => { if (fromNewtab(e)) { const url = toUrl(text); if (url) e.sender.loadURL(url); } });
   ipcMain.handle('newtab:info', (e) => (fromNewtab(e)
-    ? { totalBlocked: settings.totalBlocked, search: SEARCH[settings.search].name, ws: workspaces.find((w) => w.id === activeWs), bg: settings.bg, school: schoolState() }
+    ? { totalBlocked: settings.totalBlocked, search: SEARCH[settings.search].name, ws: workspaces.find((w) => w.id === activeWs), bg: settings.bg, school: schoolState(), ntBg: newtabBg() }
     : null));
   ipcMain.handle('newtab:school', (e) => (fromNewtab(e) ? schoolState() : null));
   // The new tab page's search box gets the same suggestions as Ctrl+T (that page only).
@@ -3035,6 +3065,8 @@ function setupIpc() {
   ipcMain.handle('settings:focusState', (e) => (fromSettings(e) ? { until: focusUntil > Date.now() ? focusUntil : 0, now: focusInfo() } : null));
   // PowerSchool import, from setup or Settings › School.
   ipcMain.handle('settings:schoolImport', (e, host) => (fromSettings(e) ? startPowerSchoolImport(host, e.sender) : null));
+  ipcMain.handle('settings:pickNewtabBg', (e) => (fromSettings(e) ? pickNewtabBg() : null));
+  ipcMain.handle('settings:clearNewtabBg', (e) => (fromSettings(e) ? clearNewtabBg() : null));
   ipcMain.handle('settings:isDefault', (e) => (fromSettings(e) ? isDefaultBrowser() : null));
   ipcMain.handle('settings:makeDefault', (e) => (fromSettings(e) ? makeDefaultBrowser() : null));
   ipcMain.handle('settings:calendars', (e) => (fromSettings(e) ? calendarList() : null));
@@ -3196,6 +3228,11 @@ if (!app.requestSingleInstanceLock()) {
       if (hostname === 'welcome') return net.fetch(pathToFileURL(page('welcome.html')).toString());
       if (hostname === 'features') return net.fetch(pathToFileURL(page('features.html')).toString());
       if (hostname === 'focus') return net.fetch(pathToFileURL(page('focus.html')).toString());
+      // Your new tab background picture (Settings › Look & Feel).
+      if (hostname === 'newtab-bg') {
+        const f = ntBgFile();
+        return f ? net.fetch(pathToFileURL(f).toString()) : new Response('Not found', { status: 404 });
+      }
       if (hostname === 'calendar') return net.fetch(pathToFileURL(page('calendar.html')).toString());
       // the app's own icons (tab favicons for the new tab page and Settings), nothing else
       if (hostname === 'assets') {

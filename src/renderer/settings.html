@@ -90,6 +90,13 @@
     .seg { display: inline-flex; background: rgba(0,0,0,.3); border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
     .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
     .seg button.on { background: rgba(255,255,255,.14); color: var(--fg); }
+    .nttiles { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nttile { position: relative; width: 84px; height: 54px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,.06); color: var(--fg); padding: 0; overflow: hidden; cursor: pointer; transition: transform .15s, border-color .15s; }
+    .nttile:hover { transform: translateY(-1px); }
+    .nttile.on { border-color: var(--accent); }
+    .nttile span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: 11px; font-weight: 600; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.55)); }
+    .nttile.add { border: 1.5px dashed rgba(255,255,255,.2); background: none; }
+    .nttile.add span { position: static; background: none; text-align: center; color: var(--muted); padding: 0; }
     .defbar { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 22px; border-radius: 16px;
       background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 22%, transparent), rgba(255,255,255,.04)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
     .defbar[hidden] { display: none; }
@@ -301,6 +308,18 @@
         <div class="row col">
           <div class="label"><b>Background</b><small>The color behind the sidebar and around pages.</small></div>
           <div class="swatches" id="bg"></div>
+        </div>
+        <div class="row col">
+          <div class="label"><b>New tab background</b><small id="ntNote">A picture of your own, or a gradient, behind the new tab page.</small></div>
+          <div class="nttiles" id="ntTiles"></div>
+        </div>
+        <div class="row" id="ntDimRow">
+          <div class="label"><b>Darken the picture</b><small>So the clock and search box stay easy to read.</small></div>
+          <div class="slider"><input type="range" min="0" max="80" step="5" data-key="ntDim" data-unit="%"><output></output></div>
+        </div>
+        <div class="row" id="ntBlurRow">
+          <div class="label"><b>Blur the picture</b><small>A soft, out-of-focus look.</small></div>
+          <label class="switch"><input type="checkbox" data-key="ntBlur"><span></span></label>
         </div>
         <div class="row">
           <div class="label"><b>Content margin</b><small>Space between the page and the window edge.</small></div>
@@ -676,6 +695,45 @@
     // Toasts are shown by Stratos' sileo toast layer.
     const toast = (msg) => api.toast({ type: 'success', title: msg });
 
+    // New tab background tiles: none, gradients, and your own picture.
+    const NT_G = [['aurora', 'linear-gradient(135deg, #3b1d7a, #0e7490)'], ['sunset', 'linear-gradient(135deg, #9a3412, #9d174d)'], ['ocean', 'linear-gradient(135deg, #1e3a8a, #0f766e)'],
+      ['forest', 'linear-gradient(135deg, #14532d, #0c4a6e)'], ['candy', 'linear-gradient(135deg, #9d174d, #5b21b6)'], ['night', 'radial-gradient(120px 70px at 70% 10%, #1e293b, #020617)']];
+    let ntSig = '';
+    function renderNtBg(s) {
+      const pic = s.ntBg === 'image';
+      $('#ntDimRow').hidden = !pic; $('#ntBlurRow').hidden = !pic;
+      const sig = `${s.ntBg}|${s.ntBgAt}`;
+      if (sig === ntSig) return;
+      ntSig = sig;
+      const box = $('#ntTiles');
+      box.replaceChildren();
+      const tile = (k, bg, label, onclick) => {
+        const b = el('button', `nttile${s.ntBg === k ? ' on' : ''}`);
+        b.title = label;
+        if (bg) b.style.background = bg;
+        b.append(el('span', '', label));
+        b.onclick = onclick || (() => set('ntBg', k));
+        box.append(b);
+        return b;
+      };
+      tile('none', '', 'Default');
+      for (const [k, g] of NT_G) tile(k, g, k[0].toUpperCase() + k.slice(1));
+      if (s.ntBgAt) {
+        const t = tile('image', `center / cover url("stratos://newtab-bg/?v=${s.ntBgAt}")`, 'Your picture', () => set('ntBg', 'image'));
+        t.classList.add('img');
+      }
+      const add = tile('pick', '', s.ntBgAt ? 'Change…' : 'Picture…', async () => {
+        const r = await api.pickNewtabBg();
+        if (r?.error) { $('#ntNote').textContent = r.error; return; }
+        if (r?.ok) { I = await api.get(); render(); }
+      });
+      add.classList.add('add');
+      if (pic) {
+        const rm = tile('rm', '', 'Remove', async () => { await api.clearNewtabBg(); I = await api.get(); render(); });
+        rm.classList.add('add');
+      }
+    }
+
     async function set(key, value) {
       if (await api.set(key, value)) { I.settings[key] = value; render(); if (key === 'focusSites' || key === 'school') renderFocus(); }
     }
@@ -730,12 +788,13 @@
       document.querySelectorAll('input[type=checkbox][data-key]').forEach((i) => { i.checked = !!s[i.dataset.key]; });
       document.querySelectorAll('input[type=range][data-key]').forEach((i) => {
         if (document.activeElement !== i) i.value = s[i.dataset.key];
-        i.nextElementSibling.textContent = `${s[i.dataset.key]}px`;
+        i.nextElementSibling.textContent = `${s[i.dataset.key]}${i.dataset.unit || 'px'}`;
       });
       document.querySelectorAll('.seg[data-key]').forEach((g) => {
         g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(s[g.dataset.key])));
       });
       $('#restart').hidden = s.forceDark === I.forceDarkActive;
+      renderNtBg(s);
 
       // preview
       const scale = 0.35;
