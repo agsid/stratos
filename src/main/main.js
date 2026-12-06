@@ -1497,11 +1497,14 @@ async function updateScreenCenter() {
     const [clients, monitors] = await Promise.all([hyprQuery('j/clients'), hyprQuery('j/monitors')]);
     const c = Array.isArray(clients) && clients.find((k) => k.pid === process.pid);
     const m = c && Array.isArray(monitors) && monitors.find((k) => k.id === c.monitor);
-    if (c && m) x = m.x + m.width / (m.scale || 1) / 2 - c.at[0];
+    // Only a window that fills the screen centers the buddy on the screen; a smaller one
+    // keeps it in the middle of the window.
+    const mw = m && m.width / (m.scale || 1);
+    if (c && m && (c.fullscreen || win.isMaximized() || c.size[0] >= mw * 0.9)) x = m.x + mw / 2 - c.at[0];
   } else {
     const cb = win.getContentBounds();
     const d = screen.getDisplayMatching(cb);
-    x = d.bounds.x + d.bounds.width / 2 - cb.x;
+    if (win.isMaximized() || win.isFullScreen() || cb.width >= d.workArea.width * 0.9) x = d.bounds.x + d.bounds.width / 2 - cb.x;
   }
   const v = Number.isFinite(x) ? Math.round(x) : null;
   if (v !== screenCenterX) { screenCenterX = v; placeIsland(); }
