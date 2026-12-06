@@ -1221,6 +1221,10 @@ function schoolData() {
     try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* missing or unreadable */ }
     if (!raw && file === SCHOOL_FILE) raw = seedSchool();
     schoolCache = { key, data: school.normalize(raw) };
+    // Saved before Advisory moved to Thursdays: keep the converted copy.
+    if (raw?.school?.name === 'Wilton High School' && !(raw.school.wiltonRev >= 2) && file === SCHOOL_FILE) {
+      try { writeSchool(schoolCache.data); schoolCache.key = `${file}:${fs.statSync(file).mtimeMs}`; } catch { /* read-only */ }
+    }
   }
   return schoolCache.data;
 }
@@ -1303,6 +1307,126 @@ async function pushSchool() {
 }
 setInterval(() => { pushSchool(); schoolTick(); pushCalendar(); calendarAlerts(); }, 15000);
 
+// ---------------------------------------------------------------- Schoology import
+// Like PowerSchool: open Schoology, wait while you log in, go to the calendar, find its
+// iCal (export) link and add it as tasks. The buddy says each step; the page glows while
+// Stratos looks.
+let scImport = null; // { tabId, host, until, notify, redirected, clicks, scans, busy, said, glow, timer }
+const SC_TASKS = {
+  wait: { icon: 'wait', text: 'Opening Schoology…' },
+  login: { icon: 'key', text: 'Log in to Schoology' },
+  open: { icon: 'wait', text: 'Opening your calendar…' },
+  scan: { icon: 'scan', text: 'Finding your assignments…' },
+  click: { icon: 'key', text: 'Click Export, then Share calendar' },
+  opencal: { icon: 'key', text: 'Open Calendar in Schoology' },
+};
+function schoologyHost(input) {
+  let h = String(input || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
+  if (h && !/^[a-z0-9.-]+$/.test(h)) return null;
+  if (h && !h.includes('.')) h = `${h}.schoology.com`;
+  if (h) return h;
+  for (const x of history) {
+    try { const u = new URL(x.url); if (/\.schoology\.com$/i.test(u.hostname)) return u.hostname; } catch { /* skip */ }
+  }
+  return school.PRESETS.wilton.schoology;
+}
+// Looks for the calendar's feed link anywhere on the page (links, the export box, page data);
+// if `click` is set and there's none, presses the page's Export button once.
+const SC_FIND = (click) => `(() => {
+  const RE = /(?:webcals?|https?):\\/\\/[^"'\\s<>\\\\]*\\/calendar\\/feed\\/ical\\/[^"'\\s<>\\\\]+/i;
+  const docs = [document];
+  for (const f of document.querySelectorAll('iframe')) { try { if (f.contentDocument) docs.push(f.contentDocument); } catch {} }
+  for (const d of docs) {
+    for (const i of d.querySelectorAll('input, textarea')) { const m = (i.value || '').match(RE); if (m) return { link: m[0] }; }
+    const m = d.documentElement.innerHTML.match(RE);
+    if (m) return { link: m[0].split(/&quot;|&#3[49];|&#x2[27];|&gt;|&lt;/i)[0].replace(/&amp;/g, '&') };
+  }
+  if (${click ? 'true' : 'false'}) {
+    // Schoology: Export opens a menu, and "Share calendar" in it shows the webcal link.
+    const leaf = (re) => [...document.querySelectorAll('a, button, [role=button], [role=menuitem], li, span, div')]
+      .filter((x) => re.test((x.textContent || '').trim()) && x.offsetParent !== null && ![...x.children].some((c) => re.test((c.textContent || '').trim())))[0];
+    const share = leaf(/^share( this)? calendar$/i);
+    if (share) { share.click(); return { clicked: 'share' }; }
+    const exp = leaf(/^export( calendar)?$/i) || [...document.querySelectorAll('a, button')].find((x) => /export/i.test(x.getAttribute('title') || '') || /export/i.test(String(x.className || '')));
+    if (exp) { exp.click(); return { clicked: 'export' }; }
+  }
+  return { link: null };
+})()`;
+function sayScTask(k) {
+  const imp = scImport;
+  if (!imp || imp.said === k) return;
+  imp.said = k;
+  islandTask(SC_TASKS[k]);
+}
+function stopSchoologyImport(keepTask) {
+  if (!scImport) return;
+  const imp = scImport;
+  clearInterval(imp.timer);
+  scImport = null;
+  scanGlow(imp, false);
+  if (!keepTask) islandTask(null);
+}
+function startSchoologyImport(input, notifyWc) {
+  const host = schoologyHost(input);
+  if (!host) return { error: 'host' };
+  stopSchoologyImport();
+  stopPowerSchoolImport();
+  const t = createTab({ url: `https://${host}/calendar`, index: nextIndex() });
+  ensureView(t);
+  scImport = { tabId: t.id, host, until: Date.now() + 20 * 60000, notify: notifyWc, redirected: false, clicks: 0, scans: 0, busy: false, said: '', timer: setInterval(checkSchoology, 1500) };
+  sayScTask('wait');
+  return { ok: true, host };
+}
+async function checkSchoology() {
+  const imp = scImport;
+  if (!imp || imp.busy) return;
+  const wc = tabs.get(imp.tabId)?.view?.webContents;
+  if (!wc || wc.isDestroyed() || Date.now() > imp.until) { stopSchoologyImport(); return; }
+  let url;
+  try { url = new URL(wc.getURL()); } catch { return; }
+  if (wc.isLoading()) return;
+  // Not on Schoology (a school sign-in page), or on its login page: you're logging in.
+  if (!/(^|\.)schoology\.com$/i.test(url.hostname) || /^\/(login|register)/i.test(url.pathname)) { sayScTask('login'); return; }
+  const hasLogin = await wc.executeJavaScript('!!document.querySelector("input[type=password]")').catch(() => false);
+  if (hasLogin) { sayScTask('login'); return; }
+  if (!url.pathname.startsWith('/calendar')) {
+    if (imp.redirected) { sayScTask('opencal'); return; }
+    imp.redirected = true;
+    sayScTask('open');
+    wc.loadURL(`https://${url.hostname}/calendar`);
+    return;
+  }
+  imp.busy = true;
+  if (imp.said !== 'click') { sayScTask('scan'); await scanGlow(imp, true); }
+  const started = Date.now();
+  let res = null;
+  try { res = await wc.executeJavaScript(SC_FIND(imp.clicks < 4 && imp.scans >= 1)); } catch { /* page changed */ }
+  if (res?.clicked) imp.clicks++;
+  imp.scans++;
+  if (res?.link) await new Promise((r) => setTimeout(r, Math.max(0, 1200 - (Date.now() - started))));
+  imp.busy = false;
+  if (scImport !== imp) return;
+  if (res?.link) {
+    stopSchoologyImport();
+    const link = res.link.replace(/^webcals?:/i, 'https:');
+    const existing = settings.calendars.find((f) => f.url === calendar.feedUrl(link));
+    let r = existing ? { ok: true } : await calendarAdd(link, 'Schoology', 'tasks');
+    if (existing && existing.kind !== 'tasks') calendarEdit(existing.id, { kind: 'tasks' });
+    if (r?.error) { toast({ type: 'error', title: 'Couldn\'t read your Schoology calendar', description: r.error }); return; }
+    const n = taskList().filter((x) => !x.done && x.source && /schoology/i.test(x.source)).length;
+    toast({ type: 'success', title: 'Got your Schoology assignments!', description: n ? `${n} to do. They're in the buddy and on the calendar page.` : 'They\'re in the buddy and on the calendar page.' });
+    const notify = imp.notify;
+    if (notify && !notify.isDestroyed()) {
+      notify.send('schoology-imported', { tasks: n });
+      const back = wcToTab.get(notify.id);
+      if (back) activate(back.id);
+    }
+    return;
+  }
+  // No link yet: after a few looks, ask for the Export click (and keep watching for it).
+  if (imp.scans >= 6) { await scanGlow(imp, false); sayScTask('click'); }
+}
+
 // ---------------------------------------------------------------- calendar
 // Calendar links (.ics: Google Calendar's secret iCal address, Outlook, iCloud, school sites)
 // plus the school schedule, in one place: the buddy's home card shows what's next, and
@@ -1352,7 +1476,7 @@ function calItems(from, to) {
         const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
         if (!school.isSchoolDay(data, day)) continue;
         for (const p of school.periodsFor(data, day)) {
-          if (p.kind !== 'class' && p.kind !== 'lunch') continue;
+          if (p.kind !== 'class' && p.kind !== 'lunch' && p.kind !== 'advisory') continue;
           const start = day.getTime() + p.start * 60000;
           const end = day.getTime() + p.end * 60000;
           if (end <= from || start >= to) continue;
@@ -1756,6 +1880,7 @@ function startPowerSchoolImport(input, notifyWc) {
   const host = powerSchoolHost(input);
   if (!host) return { error: 'host' };
   stopPowerSchoolImport();
+  stopSchoologyImport();
   // Straight to the class list; PowerSchool asks you to sign in first and Stratos follows along.
   const preset = Object.values(school.PRESETS).find((p) => p.powerschool === host);
   const path0 = preset?.schedule || '/guardian/myschedule.html';
@@ -2956,7 +3081,7 @@ function setupIpc() {
   ipcMain.on('island:calendar', (e) => { if (fromIsland(e)) openCalendar(); });
   ipcMain.on('island:taskToggle', (e, id) => { if (fromIsland(e)) taskToggle(id); });
   ipcMain.on('island:taskAdd', (e, title) => { if (fromIsland(e)) taskAdd(title, null, false); });
-  ipcMain.on('island:taskStop', (e) => { if (fromIsland(e)) { stopPowerSchoolImport(); islandTask(null); } });
+  ipcMain.on('island:taskStop', (e) => { if (fromIsland(e)) { stopPowerSchoolImport(); stopSchoologyImport(); islandTask(null); } });
   ipcMain.on('island:hideBuddy', (e) => {
     if (!fromIsland(e)) return;
     setSetting('islandBuddy', false);
@@ -3119,6 +3244,7 @@ function setupIpc() {
   ipcMain.handle('settings:clearNewtabBg', (e) => (fromSettings(e) ? clearNewtabBg() : null));
   ipcMain.handle('settings:isDefault', (e) => (fromSettings(e) ? isDefaultBrowser() : null));
   ipcMain.handle('settings:makeDefault', (e) => (fromSettings(e) ? makeDefaultBrowser() : null));
+  ipcMain.handle('settings:schoologyImport', (e, host) => (fromSettings(e) ? startSchoologyImport(host, e.sender) : null));
   ipcMain.handle('settings:calendars', (e) => (fromSettings(e) ? calendarList() : null));
   ipcMain.handle('settings:calAdd', (e, url, name, kind) => (fromSettings(e) ? calendarAdd(url, name, kind) : null));
   ipcMain.handle('settings:calEdit', (e, id, a) => (fromSettings(e) ? calendarEdit(String(id), a) : null));

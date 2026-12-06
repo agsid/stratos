@@ -3,6 +3,14 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.1
+- Get your Schoology assignments automatically (Settings › Calendar, or in setup): log in
+  and Stratos opens your calendar, clicks Export › Share calendar, and adds the link as
+  tasks. Wilton's Schoology (wilton.schoology.com) is built in. The buddy says each step.
+- Wilton High School: Advisory is every Thursday, whatever the letter day (the blocks get
+  shorter that day). Regular C days have normal block times. Saved schedules are updated,
+  and an Advisory course from PowerSchool shows up as Thursday's Advisory.
+
 ## 1.3.0
 - Calendar: add your Google Calendar (its secret iCal link) or any .ics / webcal link, and
   Stratos puts your events and your classes together. Hover the buddy for what's next today,

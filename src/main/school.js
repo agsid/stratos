@@ -27,11 +27,32 @@ const WILTON_ROWS = {
   A: [['3', '08:20', '09:46'], ['1', '09:53', '11:19'], ['7', '11:26', '13:22'], ['5', '13:29', '14:55']],
   B: [['2', '08:20', '09:03', '1/2'], ['2', '09:03', '09:46', '2/2'], ['4', '09:53', '11:19'],
     ['6', '11:26', '13:22'], ['8', '13:29', '14:55']],
-  C: [['1', '08:20', '09:39'], ['3', '09:46', '11:05'], ['ADV', '11:12', '11:37'],
-    ['5', '11:44', '13:29'], ['7', '13:36', '14:55']],
+  C: [['1', '08:20', '09:46'], ['3', '09:53', '11:19'], ['5', '11:26', '13:22'], ['7', '13:29', '14:55']],
   D: [['4', '08:20', '09:46'], ['2', '09:53', '10:36', '1/2'], ['2', '10:36', '11:19', '2/2'],
     ['8', '11:26', '13:22'], ['6', '13:29', '14:55']],
 };
+// Advisory is every Thursday, whatever the letter: the four blocks get shorter and Advisory
+// sits after the second. Split blocks ("1/2", "2/2") are cut in half.
+const WILTON_ADV_TIMES = [['08:20', '09:39'], ['09:46', '11:05'], ['11:44', '13:29'], ['13:36', '14:55']];
+const WILTON_ADV = ['11:12', '11:37'];
+const WILTON_ADV_WEEKDAY = 3; // Thursday (Monday = 0)
+function wiltonAdvisory(rows) {
+  const out = [];
+  let pos = -1;
+  let prevBlock = null;
+  rows.forEach((r, i) => {
+    if (!(r[3] === '2/2' && r[0] === prevBlock)) pos++;
+    prevBlock = r[0];
+    if (pos === 2 && !out.some((p) => p.kind === 'advisory')) out.push({ name: 'Advisory', start: t(WILTON_ADV[0]), end: t(WILTON_ADV[1]), kind: 'advisory' });
+    const [s0, e0] = WILTON_ADV_TIMES[Math.min(pos, 3)].map(t);
+    const mid = Math.round((s0 + e0) / 2);
+    const p = { name: `Block ${r[0]}`, start: r[3] === '2/2' ? mid : s0, end: r[3] === '1/2' ? mid : e0, kind: 'class', slot: i + 1 };
+    if (r[3]) p.part = r[3];
+    out.push(p);
+  });
+  return out;
+}
+
 // The known real week (the letters run backwards and skip around, so later dates are
 // worked out from these and can be corrected with "Today is…").
 const WILTON_DAYMAP = { '2026-11-16': 'B', '2026-11-17': 'A', '2026-11-18': 'D', '2026-11-19': 'C', '2026-11-20': 'B' };
@@ -51,11 +72,12 @@ function wilton() {
       if (r[3]) p.part = r[3];
       return p;
     });
+    schedules[`advisory:${n}`] = wiltonAdvisory(WILTON_ROWS[L]);
     plans.push({ day: n, slots: WILTON_ROWS[L].map((r) => key(r[0])) });
   });
   schedules.regular = schedules['regular:1'].map((p) => ({ ...p }));
   schedules.short = [];
-  schedules.advisory = [];
+  schedules.advisory = schedules['advisory:1'].map((p) => ({ ...p }));
   const dayMap = {};
   for (const [d, l] of Object.entries(WILTON_DAYMAP)) dayMap[d] = letters.indexOf(l) + 1;
   return {
@@ -63,8 +85,8 @@ function wilton() {
     school: {
       name: 'Wilton High School', weekdays: [0, 1, 2, 3, 4], schoolDaysOnly: true,
       rotationLength: 4, rotationStep: -1, dayLabels: letters, anchorDate: '2026-11-16', anchorDay: 2,
-      classPeriodCount: 5, dayMap, schedules, daysOff: [], yearEnd: null, advisoryEnabled: false,
-      advisoryWeekday: 2, shortDays: [], lunch: { enabled: false, classSlot: 4, waves: [], wavePerDay: [0] },
+      classPeriodCount: 5, dayMap, schedules, daysOff: [], yearEnd: null, advisoryEnabled: true,
+      advisoryWeekday: WILTON_ADV_WEEKDAY, wiltonRev: 2, advisoryClass: 'adv', shortDays: [], lunch: { enabled: false, classSlot: 4, waves: [], wavePerDay: [0] },
     },
     classes,
     plans,
@@ -72,9 +94,28 @@ function wilton() {
 }
 
 // Fill in anything a data file leaves out, from the Wilton defaults.
+// Wilton schedules saved before Advisory moved to Thursdays: new bell times, and the old
+// Advisory slot comes out of C days (its class, if one was imported, becomes Advisory's).
+function migrateWilton(d, base) {
+  if (!d.school || d.school.name !== 'Wilton High School' || d.school.wiltonRev >= 2) return d;
+  let advisoryClass = d.school.advisoryClass || 'adv';
+  const plans = Array.isArray(d.plans) ? d.plans.map((p) => {
+    if (p.day !== 3 || !Array.isArray(p.slots) || p.slots.length !== 5) return p;
+    const old = p.slots[2];
+    if (old && old !== 'adv' && old !== 'free') advisoryClass = old;
+    return { ...p, slots: p.slots.filter((_, i) => i !== 2) };
+  }) : d.plans;
+  const classes = Array.isArray(d.classes) && !d.classes.some((c) => c.key === advisoryClass)
+    ? [...d.classes, { key: 'adv', name: 'Advisory', colorHex: '#8B949E' }] : d.classes;
+  return {
+    ...d, plans, classes,
+    school: { ...d.school, schedules: base.school.schedules, advisoryEnabled: true, advisoryWeekday: WILTON_ADV_WEEKDAY, wiltonRev: 2, advisoryClass },
+  };
+}
+
 function normalize(data) {
   const base = wilton();
-  const d = data && typeof data === 'object' ? data : {};
+  const d = migrateWilton(data && typeof data === 'object' ? data : {}, base);
   return {
     ...base,
     ...d,
@@ -174,6 +215,10 @@ function periodsFor(data, d) {
   for (const p of [...base].sort((a, b) => a.start - b.start)) {
     if (wavesOn && p.kind === 'lunch') continue;
     const q = { ...p, classKey: null, color: null };
+    if (p.kind === 'advisory') {
+      const c = classByKey(data, data.school.advisoryClass) || classByKey(data, 'adv');
+      if (c) Object.assign(q, { name: c.name, classKey: c.key, color: c.colorHex, room: c.room || null, teacher: c.teacher || null });
+    }
     if (p.kind === 'class' && p.slot) {
       const c = classForSlot(data, d, p.slot);
       if (c) Object.assign(q, { name: c.name, classKey: c.key, color: c.colorHex, room: c.room || null, teacher: c.teacher || null });
@@ -362,16 +407,18 @@ function fromCourses(courses, current, rows) {
   const today = iso(new Date());
   const span = spans.find((x) => (!x.from || x.from <= today) && (!x.to || today < x.to)) || spans[0];
   plans.push(...planFor(span.from));
-  // Slots no course fills: a free period, or Advisory.
+  // Slots no course fills: a free period. Advisory (Thursdays) is the course PowerSchool
+  // lists for ADV, or a plain Advisory.
   const usedKeys = new Set(plans.flatMap((p) => p.slots));
   if (usedKeys.has('free')) classes.push({ key: 'free', name: 'Free', colorHex: '#6E7681' });
-  if (usedKeys.has('adv')) classes.push({ key: 'adv', name: 'Advisory', colorHex: '#8B949E' });
-  return { ...base, classes, plans, imported: { at: new Date().toISOString(), from: 'PowerSchool', courses: courses.length, table: keepTable(rows) } };
+  const advCourse = courses.find((c) => c.slots.some((sl) => sl.key === 'ADV'));
+  if (!advCourse) classes.push({ key: 'adv', name: 'Advisory', colorHex: '#8B949E' });
+  return { ...base, school: { ...base.school, advisoryClass: advCourse ? advCourse.key : 'adv' }, classes, plans, imported: { at: new Date().toISOString(), from: 'PowerSchool', courses: courses.length, table: keepTable(rows) } };
 }
 
 // Schools Stratos knows: their PowerSchool site and the page with the class list.
 const PRESETS = {
-  wilton: { name: 'Wilton High School', powerschool: 'wilton.powerschool.com', schedule: '/guardian/myschedule.html' },
+  wilton: { name: 'Wilton High School', powerschool: 'wilton.powerschool.com', schedule: '/guardian/myschedule.html', schoology: 'wilton.schoology.com' },
 };
 
 module.exports = { periodsFor, PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };

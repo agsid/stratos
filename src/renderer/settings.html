@@ -600,6 +600,10 @@
       <h2>Calendar and tasks</h2>
       <p class="sub">Add your calendars and Stratos puts them together with your classes. Links you set to Tasks (like Schoology) become a to-do list instead. The buddy shows what's next, and <a href="#" id="calOpen" class="ilink">stratos://calendar</a> has the whole week.</p>
       <div class="card">
+        <div class="row" id="scRow">
+          <div class="label"><b>Get my Schoology assignments</b><small id="scNote">Log in to Schoology and Stratos finds your calendar link and adds your assignments as tasks.</small></div>
+          <div style="display:flex;gap:8px;flex:none"><input class="field" id="scHost" placeholder="wilton.schoology.com" spellcheck="false" style="width:230px"><button class="btn accent" id="scGo">Get assignments</button></div>
+        </div>
         <div class="row col">
           <div class="label"><b>Your calendars</b><small>Links stay on this computer. Stratos checks them every 30 minutes.</small></div>
           <div id="calList" style="display:grid;gap:6px"></div>
@@ -1088,6 +1092,15 @@
       renderCalendars(r.list);
     };
     $('#calAddBtn').onclick = calAdd;
+    $('#scGo').onclick = async () => {
+      const r = await api.schoologyImport($('#scHost').value);
+      if (r?.error) { $('#scNote').textContent = 'That doesn\'t look like a Schoology address. Try something like yourschool.schoology.com, or leave it empty.'; return; }
+      $('#scNote').textContent = 'Log in in the Schoology tab. The buddy tells you what\'s happening, and you\'ll come back here when it\'s done.';
+    };
+    api.onSchoologyImported?.((d) => {
+      $('#scNote').textContent = d.tasks ? `Got your assignments: ${d.tasks} to do.` : 'Got your Schoology calendar.';
+      renderCalendars();
+    });
     $('#calUrl').onkeydown = (e) => { if (e.key === 'Enter') calAdd(); };
     $('#calOpen').onclick = (e) => { e.preventDefault(); api.openCalendar(); };
     renderCalendars();

@@ -170,6 +170,11 @@
           <small id="psNote">Sign in when the PowerSchool tab opens. Stratos fills in your classes, teachers and rooms.</small>
           <div class="psrow"><select id="psSchool"><option value="wilton">Wilton High School</option><option value="other">Another school…</option></select><input id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false" hidden><button class="btn go" id="psGo">Get my classes</button></div>
         </div>
+        <div class="ps" id="scBox">
+          <b>Get my assignments from Schoology</b>
+          <small id="scNote">Log in when the Schoology tab opens. Your assignments become tasks you can check off.</small>
+          <div class="psrow"><button class="btn go" id="scGo">Get my assignments</button></div>
+        </div>
         <div class="toggle"><div><b>Class spaces</b><small>Each class gets its own tabs, and Stratos switches when the class starts.</small></div><label class="switch"><input type="checkbox" id="spOn"><span></span></label></div>
         <div class="toggle"><div><b>Focus during class</b><small>Distracting sites pause while a class is on.</small></div><label class="switch"><input type="checkbox" id="fcOn"><span></span></label></div>
       </div>
@@ -385,6 +390,14 @@
       $('#psNote').textContent = `Got your ${d.classes} classes. You're set!`;
       $('.ps').classList.add('done');
       I = await api.get(); paint();
+    });
+    $('#scGo').onclick = async () => {
+      await api.schoologyImport('');
+      $('#scNote').textContent = 'Log in in the Schoology tab. Stratos finds your assignments, then brings you back here.';
+    };
+    api.onSchoologyImported?.((d) => {
+      $('#scNote').textContent = d.tasks ? `Got your assignments: ${d.tasks} to do.` : 'Got your Schoology calendar.';
+      $('#scBox').classList.add('done');
     });
     (async () => { I = await api.get(); paint(); renderImport(); })();
   </script>

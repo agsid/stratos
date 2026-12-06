@@ -50,6 +50,8 @@ if (location.href.startsWith('stratos://welcome')) {
     schoolImport: (host) => ipcRenderer.invoke('settings:schoolImport', String(host || '')),
     schoolGuess: () => ipcRenderer.invoke('settings:schoolGuess'),
     onSchoolImported: (fn) => ipcRenderer.on('school-imported', (_e, d) => fn(d)),
+    schoologyImport: (host) => ipcRenderer.invoke('settings:schoologyImport', String(host || '')),
+    onSchoologyImported: (fn) => ipcRenderer.on('schoology-imported', (_e, d) => fn(d)),
   });
 }
 
@@ -101,6 +103,8 @@ if (location.href.startsWith('stratos://settings')) {
     clearNewtabBg: () => ipcRenderer.invoke('settings:clearNewtabBg'),
     isDefault: () => ipcRenderer.invoke('settings:isDefault'),
     makeDefault: () => ipcRenderer.invoke('settings:makeDefault'),
+    schoologyImport: (host) => ipcRenderer.invoke('settings:schoologyImport', String(host || '')),
+    onSchoologyImported: (fn) => ipcRenderer.on('schoology-imported', (_e, d) => fn(d)),
     calendars: () => ipcRenderer.invoke('settings:calendars'),
     calAdd: (url, name, kind) => ipcRenderer.invoke('settings:calAdd', String(url || ''), String(name || ''), String(kind || 'auto')),
     calEdit: (id, a) => ipcRenderer.invoke('settings:calEdit', String(id), a),
