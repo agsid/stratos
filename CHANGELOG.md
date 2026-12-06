@@ -17,6 +17,7 @@ Settings › About, and after it updates itself it tells you what changed.
 - stratos://features: every feature, how to use it and the keyboard shortcuts, with search.
 - With tabs on top, Essentials become a bookmarks bar under the address bar, with names.
 - The buddy stays in the middle of the window unless the window fills the screen.
+- Find in page lives in the buddy: Ctrl+F turns it into a search box with the match count.
 
 ## 1.1.13
 

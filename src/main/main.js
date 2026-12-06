@@ -532,7 +532,11 @@ function ensureView(t) {
   wc.on('audio-state-changed', (e) => { t.audible = !!e.audible; if (t.audible) t.hadMedia = true; push(); });
   wc.on('context-menu', (_, p) => pageMenu(t, p));
   wc.on('before-input-event', (e, input) => { if (handleKey(input)) e.preventDefault(); });
-  wc.on('found-in-page', (_, r) => ui.webContents.send('found', { active: r.activeMatchOrdinal, total: r.matches }));
+  wc.on('found-in-page', (_, r) => {
+    const f = { active: r.activeMatchOrdinal, total: r.matches };
+    ui.webContents.send('found', f);
+    if (findOpen && island && !island.webContents.isDestroyed()) island.webContents.send('found', f);
+  });
   wc.on('enter-html-full-screen', () => { htmlFullscreen = true; win.setFullScreen(true); layout(); });
   wc.on('leave-html-full-screen', () => { htmlFullscreen = false; win.setFullScreen(false); layout(); });
   wc.on('render-process-gone', () => { t.title = '💥 Tab crashed — reload'; t.loading = false; push(); });
@@ -560,6 +564,8 @@ function visibleIds() {
 }
 
 function activate(id) {
+  // Switching tabs ends a find in the buddy (it searched the old tab).
+  if (findOpen && id !== activeId) { findOpen = false; activeWc()?.stopFindInPage('clearSelection'); island?.webContents.send('find', false); }
   const t = tabs.get(id);
   if (!t) return;
   if (!t.pinned && t.wsId !== activeWs) activeWs = t.wsId;
@@ -1613,6 +1619,11 @@ function ensureIsland() {
     island.setVisible(false);
     islandReady = new Promise((r) => island.webContents.once('did-finish-load', r));
     island.webContents.on('did-finish-load', () => { pushIslandConfig(); schoolKey = ''; pushSchool(); });
+    // Shortcuts still work while the find box in the buddy has the keyboard.
+    island.webContents.on('before-input-event', (e, input) => {
+      if (input.type === 'keyDown' && (input.control || input.meta) && input.key.toLowerCase() === 'f') return; // the box selects its text
+      if (handleKey(input)) e.preventDefault();
+    });
     island.webContents.loadFile(page('island/island.html'));
   }
   return islandReady;
@@ -2103,6 +2114,23 @@ function togglePin(id) {
 
 function activeWc() { return tabs.get(activeId)?.view?.webContents; }
 
+// Find in page lives in the buddy: Ctrl+F turns it into a search box with the match count.
+let findOpen = false;
+async function openFind() {
+  if (!activeWc()) return;
+  findOpen = true;
+  await ensureIsland();
+  island.webContents.send('find', true);
+  island.webContents.focus();
+}
+function closeFind() {
+  if (!findOpen) return;
+  findOpen = false;
+  activeWc()?.stopFindInPage('clearSelection');
+  island?.webContents.send('find', false);
+  activeWc()?.focus();
+}
+
 function cycle(dir) {
   const ids = visibleIds();
   if (!ids.length) return;
@@ -2376,7 +2404,7 @@ function handleKey(input) {
   if (c && (k === '=' || k === '+')) { zoom(0.5); return true; }
   if (c && k === '-') { zoom(-0.5); return true; }
   if (c && k === '0') { zoom(0); return true; }
-  if (c && k === 'f') { ui.webContents.focus(); ui.webContents.send('find-open'); return true; }
+  if (c && k === 'f') { openFind(); return true; }
   if (c && s && k === 'd') { togglePin(activeId); return true; }
   if (c && !s && k === 'd') { toggleDevPill(); return true; }
   if (c && s && k === 'x') { startSnip(); return true; }
@@ -2499,6 +2527,15 @@ function setupIpc() {
     toast({ type: 'info', title: 'Media pill hidden', description: 'Turn it back on in Settings', button: { title: 'Undo', onClick: () => setSetting('islandMedia', true) } });
   });
   ipcMain.on('island:screenshot', (e) => { if (fromIsland(e)) startSnip(); });
+  ipcMain.on('island:find', (e, text, opts) => {
+    if (!fromIsland(e) || !findOpen) return;
+    const wc = activeWc();
+    if (!wc) return;
+    const o = opts && typeof opts === 'object' ? { findNext: !!opts.findNext, forward: opts.forward !== false } : {};
+    if (typeof text === 'string' && text) wc.findInPage(text.slice(0, 200), o);
+    else { wc.stopFindInPage('clearSelection'); island.webContents.send('found', null); }
+  });
+  ipcMain.on('island:findClose', (e) => { if (fromIsland(e)) closeFind(); });
   ipcMain.on('island:hideBuddy', (e) => {
     if (!fromIsland(e)) return;
     setSetting('islandBuddy', false);

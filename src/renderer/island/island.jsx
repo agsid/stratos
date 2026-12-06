@@ -17,7 +17,7 @@ const api = window.islandApi;
 // Room around the shape for its shadow. The small pills get less, because the view's
 // transparent margin still catches clicks meant for the page underneath.
 const PAD = { big: [48, 36], small: [40, 32] };
-const BOX = { pill: [200, 36], open: [360, 140], school: [200, 36], buddy: [112, 36], talk: [250, 36], home: [340, 0], dev: [336, 40] };
+const BOX = { pill: [200, 36], open: [360, 140], school: [200, 36], buddy: [112, 36], talk: [250, 36], home: [340, 0], dev: [336, 40], find: [340, 40] };
 const NOTE_W = 340;
 
 const fmt = (s) => {
@@ -79,6 +79,35 @@ function Dev({ d, look, mood, width }) {
       {tb('shot', 'Copy a screenshot of an area', false)}
       {tb('reload', 'Hard reload (skip the cache)', false)}
       <button className="dbtn dclose" title="Leave developer mode (Ctrl+D)" onClick={go('close')}><Icon d={I.error} /></button>
+    </div>
+  );
+}
+
+// Find in page (Ctrl+F): the buddy holds a search box, the match count and next / previous.
+function Find({ look, mood, found, openKey }) {
+  const [q, setQ] = useState('');
+  const box = useRef(null);
+  useEffect(() => { box.current?.focus(); box.current?.select(); }, [openKey]);
+  const step = (forward) => { if (q) api.find(q, { findNext: true, forward }); };
+  return (
+    <div className="layer find-l" onClick={(e) => e.stopPropagation()}>
+      <span className={`fface${mood === 'happy' ? ' hop' : ''}`}>
+        <EyeTracker size={22} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} />
+      </span>
+      <svg className="fglass" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input
+        ref={box} value={q} placeholder="Find in page" spellCheck={false}
+        onChange={(e) => { setQ(e.target.value); api.find(e.target.value); }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); step(!e.shiftKey); }
+          else if (e.key === 'Escape') { e.preventDefault(); api.findClose(); }
+          else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); e.target.select(); }
+        }}
+      />
+      <span className={`fcount${q && found && !found.total ? ' none' : ''}`}>{q && found ? `${found.total ? found.active : 0}/${found.total}` : ''}</span>
+      <button className="dbtn" title="Previous (Shift+Enter)" disabled={!found?.total} onClick={() => step(false)}><Icon d="M6 15l6-6 6 6" /></button>
+      <button className="dbtn" title="Next (Enter)" disabled={!found?.total} onClick={() => step(true)}><Icon d="M6 9l6 6 6-6" /></button>
+      <button className="dbtn dclose" title="Close (Esc)" onClick={() => api.findClose()}><Icon d={I.error} /></button>
     </div>
   );
 }
@@ -259,6 +288,8 @@ function App() {
   const [timerEnd, setTimerEnd] = useState(0);
   const [timerLen, setTimerLen] = useState(0);
   const [dev, setDev] = useState(null);
+  const [find, setFind] = useState(0);   // > 0 while the find box is open (bumps to refocus)
+  const [found, setFound] = useState(null);
   const [happy, setHappy] = useState(false);
   const happyT = useRef(0);
   // happy for a little while; after a message, it lasts past it so the hop is seen
@@ -285,6 +316,8 @@ function App() {
     api.onConfig((c) => setCfg(c));
     api.onToast((t) => { showNote(t); if (t.type === 'success') cheer(t.duration ?? (t.button ? 6000 : 3500)); });
     api.onDev(setDev);
+    api.onFind?.((open) => { setFind((n) => (open ? n + 1 : 0)); if (!open) setFound(null); });
+    api.onFound?.(setFound);
     // a focus session started from Settings or the new tab page runs the same timer
     api.onFocus?.((end, len) => { setTimerLen(len); setTimerEnd(end); setNow(Date.now()); });
     // the pointer over the page, relayed by the browser, for the buddy's eyes
@@ -323,6 +356,7 @@ function App() {
   const schoolOn = pill && pill.seconds - (now - pill.at) / 1000 > 0;
   if (note) lastNote.current = note;
   const state = note ? 'note'
+    : find ? 'find'
     : dev ? 'dev'
       : media ? (open ? 'open' : 'pill')
       : schoolOn ? 'school'
@@ -386,6 +420,7 @@ function App() {
         if (state === 'pill' || state === 'open') api.hideMedia();
         else if (state === 'buddy' || state === 'home') api.hideBuddy();
         else if (state === 'dev') api.dev('close');
+        else if (state === 'find') api.findClose();
       }}
     >
       {/* a running focus timer drains a yellow ring around the shape, clockwise from the top */}
@@ -393,6 +428,7 @@ function App() {
         <div className="tring" style={{ '--p': Math.max(0, Math.min(1, (timerEnd - now) / (timerLen || 1))) }} />
       )}
       {dev && <Dev d={dev} look={look} mood={mood} width={state === 'dev' ? bw : 336} />}
+      {find > 0 && <Find look={look} mood={mood} found={found} openKey={find} />}
       {media && <Media m={media} />}
       {schoolOn && !media && <School s={pill} now={now} />}
       {cfg.buddy && !media && !schoolOn && (
