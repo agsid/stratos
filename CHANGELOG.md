@@ -3,7 +3,7 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
-## 1.1.2
+## 1.1.12
 
 - Extensions live behind one puzzle button now, instead of a row of tiny icons squeezed into
   the top bar. Click it to see them all and run one; right-click one for its options.
