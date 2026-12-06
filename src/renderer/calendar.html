@@ -1,0 +1,238 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Calendar</title>
+  <link rel="icon" href="stratos://assets/icon.png">
+  <style>
+    :root { --bg: #141318; --fg: #ecebf2; --muted: rgba(236,235,242,.55); --line: rgba(255,255,255,.07); --card: rgba(255,255,255,.04); --accent: #85B7EB; --hour: 52px; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font: 13px/1.4 "Inter", system-ui, sans-serif; color: var(--fg); background: var(--bg); display: flex; flex-direction: column; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    header { display: flex; align-items: center; gap: 10px; padding: 18px 24px 12px; flex: none; }
+    h1 { font-size: 22px; letter-spacing: -.3px; margin: 0 8px 0 0; font-weight: 700; min-width: 200px; }
+    .nav { display: flex; gap: 4px; }
+    .nav button { height: 32px; min-width: 32px; padding: 0 12px; border-radius: 9px; border: 0; background: rgba(255,255,255,.07); transition: background .15s; }
+    .nav button:hover { background: rgba(255,255,255,.12); }
+    .nav button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+    .legend { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; color: var(--muted); font-size: 12px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 9px; height: 9px; border-radius: 3px; }
+    .gear { border: 0; background: none; padding: 6px; border-radius: 8px; color: var(--muted); }
+    .gear:hover { background: rgba(255,255,255,.08); color: var(--fg); }
+    .gear svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; display: block; }
+
+    .cal { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+    .days, .allday { display: grid; grid-template-columns: 56px repeat(7, 1fr); flex: none; }
+    .days div { padding: 10px 8px 8px; text-align: center; border-left: 1px solid var(--line); }
+    .days div:first-child, .allday > div:first-child { border-left: 0; }
+    .days b { display: block; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); font-weight: 650; }
+    .days span { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-top: 2px; border-radius: 50%; font-size: 16px; font-weight: 650; }
+    .days .today span { background: var(--accent); color: #0b1020; }
+    .allday { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 28px; }
+    .allday > div { border-left: 1px solid var(--line); padding: 3px; display: grid; gap: 3px; align-content: start; }
+    .allday > div:first-child { font-size: 10.5px; color: var(--muted); display: grid; place-items: center; }
+    .grid { flex: 1; min-height: 0; overflow-y: auto; position: relative; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+    .cols { display: grid; grid-template-columns: 56px repeat(7, 1fr); position: relative; }
+    .hours div { height: var(--hour); font-size: 10.5px; color: var(--muted); text-align: right; padding-right: 8px; transform: translateY(-7px); }
+    .col { position: relative; border-left: 1px solid var(--line);
+      background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), var(--line) calc(var(--hour) - 1px) var(--hour)); }
+    .col.today { background-color: rgba(133,183,235,.035); }
+    .ev { position: absolute; border-radius: 7px; padding: 3px 6px; overflow: hidden; font-size: 11.5px; line-height: 1.25; cursor: default;
+      background: color-mix(in srgb, var(--c) 26%, #1b1a21); border-left: 3px solid var(--c); color: var(--fg); transition: filter .15s; }
+    .ev:hover { filter: brightness(1.2); z-index: 3; }
+    .ev b { display: block; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ev small { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+    .ev.short { padding-top: 1px; }
+    .ev.short b { display: inline; margin-right: 4px; }
+    .ev.past { opacity: .55; }
+    .ad { border-radius: 6px; padding: 2px 7px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: color-mix(in srgb, var(--c) 30%, #1b1a21); border-left: 3px solid var(--c); }
+    .nowline { position: absolute; left: 0; right: 0; height: 2px; background: #ff6b6b; z-index: 4; pointer-events: none; }
+    .nowline::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #ff6b6b; }
+
+    .empty { flex: 1; display: grid; place-items: center; text-align: center; padding: 40px; }
+    .empty h2 { margin: 14px 0 6px; font-size: 19px; }
+    .empty p { color: var(--muted); margin: 0 0 18px; }
+    .empty .icon { width: 64px; height: 64px; margin: 0 auto; border-radius: 18px; display: grid; place-items: center; background: rgba(133,183,235,.14); }
+    .empty .icon svg { width: 30px; height: 30px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; }
+    .go { height: 40px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--accent); color: #0b1020; font-weight: 650; }
+    #tip { position: fixed; z-index: 10; pointer-events: none; max-width: 260px; padding: 9px 11px; border-radius: 11px; background: #22212a; border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.4); font-size: 12px; display: none; }
+    #tip b { display: block; font-size: 13px; margin-bottom: 2px; }
+    #tip span { color: var(--muted); display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Calendar</h1>
+    <div class="nav">
+      <button id="prev" title="Last week (←)"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button id="today">Today</button>
+      <button id="next" title="Next week (→)"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="legend" id="legend"></div>
+    <button class="gear" id="gear" title="Calendar settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <div class="cal" id="cal"></div>
+  <div id="tip"></div>
+  <script>
+    const api = window.stratosCalendar;
+    const $ = (s) => document.querySelector(s);
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const DAY = 86400000;
+    const startOfWeek = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - x.getDay()); return x; };
+    const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    let week = startOfWeek(new Date());
+    let scrolled = false;
+
+    function layoutDay(items) {
+      // Overlapping events share the column side by side.
+      const groups = [];
+      for (const e of items) {
+        const g = groups.find((x) => x.end > e.start);
+        if (g) { g.items.push(e); g.end = Math.max(g.end, e.end); } else groups.push({ end: e.end, items: [e] });
+      }
+      for (const g of groups) {
+        const lanes = [];
+        for (const e of g.items) {
+          let i = lanes.findIndex((end) => end <= e.start);
+          if (i < 0) { i = lanes.length; lanes.push(0); }
+          lanes[i] = e.end; e.lane = i;
+        }
+        for (const e of g.items) e.lanes = lanes.length;
+      }
+    }
+    function tip(e, ev) {
+      const t = $('#tip');
+      t.replaceChildren(el('b', '', e.title), el('span', '', e.allDay ? 'All day' : `${time(e.start)} – ${time(e.end)}`));
+      if (e.location) t.append(el('span', '', e.location));
+      t.append(el('span', '', e.calName));
+      t.style.display = 'block';
+      const r = ev.currentTarget.getBoundingClientRect();
+      t.style.left = `${Math.min(innerWidth - 270, r.right + 8)}px`;
+      t.style.top = `${Math.min(innerHeight - t.offsetHeight - 10, r.top)}px`;
+    }
+    const untip = () => { $('#tip').style.display = 'none'; };
+
+    async function render() {
+      const from = week.getTime();
+      const to = addDays(week, 7).getTime();
+      const end = addDays(week, 6);
+      $('#title').textContent = week.getMonth() === end.getMonth()
+        ? week.toLocaleDateString([], { month: 'long', year: 'numeric' })
+        : `${week.toLocaleDateString([], { month: 'short' })} – ${end.toLocaleDateString([], { month: 'short', year: 'numeric' })}`;
+      const r = await api.range(from, to);
+      const cal = $('#cal');
+      cal.replaceChildren();
+      const legend = $('#legend');
+      legend.replaceChildren();
+      for (const c of r?.calendars || []) { const s = el('span'); const i = el('i'); i.style.background = c.color; s.append(i, c.name); legend.append(s); }
+      if (!r || r.empty) {
+        const box = el('div', 'empty');
+        const inner = el('div');
+        const icon = el('div', 'icon');
+        icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>';
+        const go = el('button', 'go', 'Add a calendar');
+        go.onclick = () => api.settings();
+        inner.append(icon, el('h2', '', 'Your week, in one place'), el('p', '', 'Add your Google Calendar (or any calendar link) and turn on your school schedule in Settings.'), go);
+        box.append(inner);
+        cal.append(box);
+        return;
+      }
+      const now = Date.now();
+      const todayIdx = Math.floor((new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime() - from) / DAY);
+      // header
+      const days = el('div', 'days');
+      days.append(el('div'));
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(week, i);
+        const h = el('div', i === todayIdx ? 'today' : '');
+        h.append(el('b', '', d.toLocaleDateString([], { weekday: 'short' })), el('span', '', d.getDate()));
+        days.append(h);
+      }
+      // all-day row
+      const all = el('div', 'allday');
+      all.append(el('div', '', 'all day'));
+      const cells = [];
+      for (let i = 0; i < 7; i++) { const c = el('div'); cells.push(c); all.append(c); }
+      const timed = [[], [], [], [], [], [], []];
+      for (const e of r.items) {
+        if (e.allDay || e.end - e.start >= DAY) {
+          for (let i = 0; i < 7; i++) {
+            const ds = addDays(week, i).getTime();
+            if (e.start < ds + DAY && e.end > ds) {
+              const a = el('div', 'ad', e.title);
+              a.style.setProperty('--c', e.color);
+              a.onmouseenter = (ev) => tip(e, ev); a.onmouseleave = untip;
+              cells[i].append(a);
+            }
+          }
+          continue;
+        }
+        // Timed: split at midnight so late events show on both days.
+        for (let i = 0; i < 7; i++) {
+          const ds = addDays(week, i).getTime();
+          const de = addDays(week, i + 1).getTime();
+          if (e.start < de && e.end > ds) timed[i].push({ ...e, s: Math.max(e.start, ds), f: Math.min(Math.max(e.end, e.start + 15 * 60000), de), ds });
+        }
+      }
+      // grid
+      const grid = el('div', 'grid');
+      const cols = el('div', 'cols');
+      const hours = el('div', 'hours');
+      for (let h = 0; h < 24; h++) hours.append(el('div', '', h === 0 ? '' : new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })));
+      cols.append(hours);
+      const H = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour'));
+      const px = (ms, ds) => ((ms - ds) / 3600000) * H;
+      let first = 24;
+      for (let i = 0; i < 7; i++) {
+        const col = el('div', `col${i === todayIdx ? ' today' : ''}`);
+        col.style.height = `${24 * H}px`;
+        const list = timed[i].sort((a, b) => a.s - b.s || b.f - a.f).map((e) => ({ ...e, start: e.s, end: e.f }));
+        layoutDay(list);
+        for (const e of list) {
+          first = Math.min(first, new Date(e.s).getHours());
+          const box = el('div', `ev${e.f < now ? ' past' : ''}`);
+          const top = px(e.s, e.ds);
+          const h = Math.max(18, px(e.f, e.ds) - top - 2);
+          if (h < 34) box.classList.add('short');
+          box.style.cssText = `--c:${e.color};top:${top + 1}px;height:${h}px;left:calc(${(e.lane / e.lanes) * 100}% + 2px);width:calc(${100 / e.lanes}% - 4px)`;
+          box.append(el('b', '', e.title), el('small', '', `${time(e.s)}${e.location ? ` · ${e.location}` : ''}`));
+          box.onmouseenter = (ev) => tip(e, ev); box.onmouseleave = untip;
+          col.append(box);
+        }
+        if (i === todayIdx) {
+          const line = el('div', 'nowline');
+          line.style.top = `${px(now, addDays(week, i).getTime())}px`;
+          col.append(line);
+        }
+        cols.append(col);
+      }
+      grid.append(cols);
+      cal.append(days, all, grid);
+      // Line the day headers up with the columns under them (the grid has a scrollbar).
+      const gutter = `${grid.offsetWidth - grid.clientWidth}px`;
+      days.style.paddingRight = gutter; all.style.paddingRight = gutter;
+      // Start the view a little before the first thing (or 7 am), on the first render.
+      if (!scrolled) { grid.scrollTop = Math.max(0, (Math.min(first === 24 ? 7 : first, 7) - 0.5) * H); scrolled = true; }
+      else if (window.__top != null) grid.scrollTop = window.__top;
+      grid.onscroll = () => { window.__top = grid.scrollTop; };
+    }
+    $('#prev').onclick = () => { week = addDays(week, -7); render(); };
+    $('#next').onclick = () => { week = addDays(week, 7); render(); };
+    $('#today').onclick = () => { week = startOfWeek(new Date()); scrolled = false; render(); };
+    $('#gear').onclick = () => api.settings();
+    addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowLeft') $('#prev').click();
+      else if (e.key === 'ArrowRight') $('#next').click();
+      else if (e.key.toLowerCase() === 't') $('#today').click();
+    });
+    render();
+    setInterval(render, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  </script>
+</body>
+</html>

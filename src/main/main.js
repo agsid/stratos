@@ -5,6 +5,7 @@ const {
   protocol, net, shell, dialog, nativeTheme, nativeImage, ClipboardItem, screen, webContents,
 } = require('electron');
 const school = require('./school');
+const calendar = require('./calendar');
 const passwords = require('./passwords');
 const updater = require('./updater');
 const importer = require('./importer');
@@ -126,6 +127,7 @@ let settings = {
   school: false, schoolSource: 'wilton', schoolIsland: true,
   focusClass: false, focusBreaks: true, classSpaces: false,
   focusSites: ['tiktok.com', 'instagram.com', 'snapchat.com', 'x.com', 'twitter.com', 'facebook.com', 'reddit.com', 'twitch.tv', 'netflix.com', 'discord.com', 'roblox.com', 'pinterest.com'],
+  calendars: [], calSchool: true, calAlerts: true,
   passwordsOffer: true, islandBuddy: true, breakEvery: 40,
   buddyShape: 'Ball', buddyEyes: 'Slant', buddyColor: '#f3f2f8', buddyGlow: true,
 };
@@ -143,6 +145,7 @@ const SCHEMA = {
   school: isBool, schoolSource: oneOf('app', 'wilton'), schoolIsland: isBool, passwordsOffer: isBool,
   focusClass: isBool, focusBreaks: isBool, classSpaces: isBool,
   focusSites: (v) => Array.isArray(v) && v.length <= 100 && v.every((h) => typeof h === 'string' && /^[a-z0-9.-]{3,80}$/.test(h)),
+  calSchool: isBool, calAlerts: isBool,
   islandBuddy: isBool, breakEvery: oneOf(0, 20, 30, 40, 60),
   buddyShape: oneOf('Ball', 'Cube', 'Pill', 'Hexagon', 'Hex flat'), buddyEyes: oneOf('Slant', 'Dots', 'Squares', 'Sleepy', 'Tall'),
   buddyColor: isColor, buddyGlow: isBool,
@@ -1291,7 +1294,210 @@ async function pushSchool() {
   await ensureIsland();
   island.webContents.send('school', out && { ...out, pill: pill && { ...pill, at: Date.now() } });
 }
-setInterval(() => { pushSchool(); schoolTick(); }, 15000);
+setInterval(() => { pushSchool(); schoolTick(); pushCalendar(); calendarAlerts(); }, 15000);
+
+// ---------------------------------------------------------------- calendar
+// Calendar links (.ics: Google Calendar's secret iCal address, Outlook, iCloud, school sites)
+// plus the school schedule, in one place: the buddy's home card shows what's next, and
+// stratos://calendar has the week. Feeds are fetched every 30 minutes; the links stay on
+// this computer (they're secret: anyone with one can read that calendar).
+const CAL_FILE = path.join(USER, 'calendar-cache.json');
+const CAL_COLORS = ['#378ADD', '#5DCAA5', '#E8913A', '#D96BA0', '#9B7FE8', '#E5C34B', '#E05D5D'];
+let calCache = (() => { try { return JSON.parse(fs.readFileSync(CAL_FILE, 'utf8')) || {}; } catch { return {}; } })();
+const saveCalCache = () => { try { fs.writeFileSync(CAL_FILE, JSON.stringify(calCache)); } catch { /* disk full */ } };
+let calKey = '';
+const calAlerted = new Set();
+async function fetchFeed(feed) {
+  const entry = { at: Date.now(), events: calCache[feed.id]?.events || [], error: null };
+  try {
+    const r = await net.fetch(feed.url, { signal: AbortSignal.timeout(20000), headers: { accept: 'text/calendar, */*' } });
+    if (!r.ok) throw new Error(r.status === 404 || r.status === 403 ? 'That link doesn\'t work anymore.' : `The calendar site said ${r.status}.`);
+    const text = await r.text();
+    if (text.length > 8e6) throw new Error('That calendar is too big.');
+    if (!/BEGIN:VCALENDAR/.test(text)) throw new Error('That link isn\'t a calendar (.ics) link.');
+    entry.events = calendar.parseICS(text);
+  } catch (err) {
+    entry.error = err.name === 'TimeoutError' ? 'The calendar site didn\'t answer.' : (err.message || 'Couldn\'t load it.').slice(0, 120);
+  }
+  calCache[feed.id] = entry;
+  return entry;
+}
+async function refreshCalendars(only) {
+  const feeds = settings.calendars.filter((f) => f.on !== false && (!only || f.id === only));
+  await Promise.all(feeds.map(fetchFeed));
+  for (const id of Object.keys(calCache)) if (!settings.calendars.some((f) => f.id === id)) delete calCache[id];
+  saveCalCache();
+  calKey = '';
+  pushCalendar();
+}
+setInterval(() => refreshCalendars(), 30 * 60000);
+// Everything in [from, to): calendar events and (if wanted) school classes, sorted.
+function calItems(from, to) {
+  const out = [];
+  for (const f of settings.calendars) {
+    if (f.on === false) continue;
+    for (const e of calendar.expand(calCache[f.id]?.events || [], from, to)) out.push({ ...e, cal: f.id, calName: f.name, color: f.color });
+  }
+  if (settings.school && settings.calSchool) {
+    let data = null;
+    try { data = schoolData(); } catch { /* no schedule */ }
+    if (data) {
+      for (let d = new Date(from); d.getTime() < to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+        const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        if (!school.isSchoolDay(data, day)) continue;
+        for (const p of school.periodsFor(data, day)) {
+          if (p.kind !== 'class' && p.kind !== 'lunch') continue;
+          const start = day.getTime() + p.start * 60000;
+          const end = day.getTime() + p.end * 60000;
+          if (end <= from || start >= to) continue;
+          out.push({ title: p.name || 'Class', start, end, allDay: false, location: p.room || '', cal: 'school', calName: 'School', color: p.color || '#8B949E' });
+        }
+      }
+    }
+  }
+  return out.sort((a, b) => a.start - b.start || a.end - b.end);
+}
+// The buddy's home card: what's left today (or tomorrow's first things after the last one).
+function pushCalendar() {
+  if (!settings.calendars.length && !(settings.school && settings.calSchool)) {
+    if (calKey !== 'none') { calKey = 'none'; island?.webContents.send('calendar', null); }
+    return;
+  }
+  const now = Date.now();
+  const d = new Date();
+  const eod = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  let when = 'Today';
+  let items = calItems(now, eod).filter((e) => !e.allDay || e.start >= new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime());
+  if (!items.length) { when = 'Tomorrow'; items = calItems(eod, eod + 86400000); }
+  const out = { when, items: items.slice(0, 3).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, color: e.color, now: e.start <= now })) };
+  const key = JSON.stringify(out);
+  if (key === calKey) return;
+  calKey = key;
+  if (island && !island.webContents.isDestroyed()) island.webContents.send('calendar', out);
+}
+// A heads-up from the buddy five minutes before a calendar event (school has its own pill).
+function calendarAlerts() {
+  if (!settings.calAlerts || !settings.calendars.length) return;
+  const now = Date.now();
+  for (const e of calItems(now, now + 5 * 60000 + 1000)) {
+    if (e.allDay || e.cal === 'school' || e.start <= now) continue;
+    const k = `${e.cal}|${e.start}|${e.title}`;
+    if (calAlerted.has(k)) continue;
+    calAlerted.add(k);
+    const mins = Math.max(1, Math.round((e.start - now) / 60000));
+    const at = new Date(e.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    toast({ type: 'info', title: `${e.title} in ${mins} min`, description: `${at}${e.location ? ` · ${e.location}` : ''}`, duration: 8000 });
+  }
+  if (calAlerted.size > 500) calAlerted.clear();
+}
+// ---------------------------------------------------------------- default browser
+// Linux: xdg-settings makes Stratos the browser for links (through stratos.desktop, which
+// install-linux.sh writes; an AppImage run without it writes its own). Windows 10/11 don't let
+// apps do that themselves: Stratos registers as a browser, then opens Default apps on it.
+const { execFile } = require('node:child_process');
+const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 8000, windowsHide: true }, (err, out) => resolve(err ? null : String(out || '').trim())));
+const DESKTOP_DIR = path.join(app.getPath('home'), '.local', 'share', 'applications');
+async function isDefaultBrowser() {
+  if (process.platform === 'linux') {
+    const v = await run('xdg-settings', ['get', 'default-web-browser']);
+    return v == null ? null : /^stratos\.desktop$/i.test(v);
+  }
+  if (process.platform === 'win32') {
+    const v = await run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice', '/v', 'ProgId']);
+    return v == null ? false : /StratosURL/i.test(v);
+  }
+  if (process.platform === 'darwin') return app.isDefaultProtocolClient('https');
+  return null;
+}
+async function makeDefaultBrowser() {
+  if (!app.isPackaged) return { error: 'Only the installed Stratos can be the default browser.' };
+  if (process.platform === 'linux') {
+    const file = path.join(DESKTOP_DIR, 'stratos.desktop');
+    if (!fs.existsSync(file) && !fs.existsSync('/usr/share/applications/stratos.desktop')) {
+      const exe = process.env.APPIMAGE || process.execPath;
+      if (/[\s"'`$\\]/.test(exe)) return { error: 'Run build/install-linux.sh first, then try again.' };
+      try {
+        fs.mkdirSync(DESKTOP_DIR, { recursive: true });
+        fs.writeFileSync(file, `[Desktop Entry]\nName=Stratos\nGenericName=Web Browser\nExec=${exe} %U\nIcon=stratos\nTerminal=false\nType=Application\nCategories=Network;WebBrowser;\nMimeType=text/html;application/pdf;x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=stratos\n`);
+        await run('update-desktop-database', [DESKTOP_DIR]);
+      } catch { return { error: 'Couldn\'t register Stratos with your desktop.' }; }
+    }
+    await run('xdg-settings', ['set', 'default-web-browser', 'stratos.desktop']);
+    await run('xdg-mime', ['default', 'stratos.desktop', 'x-scheme-handler/http', 'x-scheme-handler/https', 'text/html']);
+    return (await isDefaultBrowser()) ? { ok: true } : { error: 'Your desktop didn\'t accept the change. Pick Stratos in your system settings under Default Applications.' };
+  }
+  if (process.platform === 'win32') {
+    const exe = process.execPath;
+    const cmd = `"${exe}" "%1"`;
+    const base = 'HKCU\\Software\\Clients\\StartMenuInternet\\Stratos';
+    const keys = [
+      ['HKCU\\Software\\Classes\\StratosURL', '', 'Stratos Link'], ['HKCU\\Software\\Classes\\StratosURL', 'URL Protocol', ''],
+      ['HKCU\\Software\\Classes\\StratosURL\\DefaultIcon', '', `"${exe}",0`], ['HKCU\\Software\\Classes\\StratosURL\\shell\\open\\command', '', cmd],
+      ['HKCU\\Software\\Classes\\StratosHTML', '', 'Stratos HTML Document'], ['HKCU\\Software\\Classes\\StratosHTML\\DefaultIcon', '', `"${exe}",0`],
+      ['HKCU\\Software\\Classes\\StratosHTML\\shell\\open\\command', '', cmd],
+      [base, '', 'Stratos'], [`${base}\\DefaultIcon`, '', `"${exe}",0`], [`${base}\\shell\\open\\command`, '', `"${exe}"`],
+      [`${base}\\Capabilities`, 'ApplicationName', 'Stratos'], [`${base}\\Capabilities`, 'ApplicationDescription', 'Calm interface. Layered protection.'],
+      [`${base}\\Capabilities\\URLAssociations`, 'http', 'StratosURL'], [`${base}\\Capabilities\\URLAssociations`, 'https', 'StratosURL'],
+      [`${base}\\Capabilities\\FileAssociations`, '.html', 'StratosHTML'], [`${base}\\Capabilities\\FileAssociations`, '.htm', 'StratosHTML'],
+      [`${base}\\Capabilities\\FileAssociations`, '.pdf', 'StratosHTML'], [`${base}\\Capabilities\\StartMenu`, 'StartMenuInternet', 'Stratos'],
+      ['HKCU\\Software\\RegisteredApplications', 'Stratos', 'Software\\Clients\\StartMenuInternet\\Stratos\\Capabilities'],
+    ];
+    for (const [key, name, value] of keys) {
+      const args = ['add', key, '/f', '/t', 'REG_SZ', '/d', value];
+      if (name) args.splice(2, 0, '/v', name); else args.splice(2, 0, '/ve');
+      if ((await run('reg', args)) == null) return { error: 'Couldn\'t register Stratos as a browser.' };
+    }
+    await shell.openExternal('ms-settings:defaultapps?registeredAppUser=Stratos').catch(() => shell.openExternal('ms-settings:defaultapps'));
+    return { opened: true };
+  }
+  if (process.platform === 'darwin') {
+    app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https');
+    return { opened: true };
+  }
+  return { error: 'Not supported here.' };
+}
+
+function openCalendar() {
+  const existing = order.find((id) => tabs.get(id).url.startsWith('stratos://calendar'));
+  if (existing != null) activate(existing);
+  else createTab({ url: 'stratos://calendar/', index: nextIndex() });
+}
+// Settings › Calendar: the list, with the links shortened (they're secret).
+function calendarList() {
+  return settings.calendars.map((f) => {
+    const c = calCache[f.id];
+    let host = '';
+    try { host = new URL(f.url).hostname; } catch { /* bad */ }
+    return { id: f.id, name: f.name, color: f.color, on: f.on !== false, host, at: c?.at || 0, error: c?.error || null, events: c?.events?.length || 0 };
+  });
+}
+async function calendarAdd(input, name) {
+  const url = calendar.feedUrl(input);
+  if (!url) return { error: 'Paste a calendar link that starts with https:// or webcal://.' };
+  if (settings.calendars.length >= 20) return { error: 'That\'s a lot of calendars! Remove one first.' };
+  if (settings.calendars.some((f) => f.url === url)) return { error: 'That calendar is already added.' };
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* checked */ }
+  const guess = /google\.com$/.test(host) ? 'Google Calendar' : /icloud\.com$/.test(host) ? 'iCloud' : /outlook|office365|live\.com/.test(host) ? 'Outlook' : host.replace(/^www\./, '');
+  const feed = { id: `cal${Date.now().toString(36)}`, name: String(name || '').trim().slice(0, 40) || guess, url, color: CAL_COLORS[settings.calendars.length % CAL_COLORS.length], on: true };
+  const entry = await fetchFeed(feed);
+  if (entry.error && !entry.events.length) { delete calCache[feed.id]; return { error: entry.error }; }
+  settings.calendars = [...settings.calendars, feed];
+  save(); saveCalCache();
+  calKey = ''; pushCalendar();
+  return { ok: true, list: calendarList() };
+}
+function calendarEdit(id, a) {
+  const f = settings.calendars.find((x) => x.id === id);
+  if (!f || !a) return calendarList();
+  if (a.remove) { settings.calendars = settings.calendars.filter((x) => x.id !== id); delete calCache[id]; saveCalCache(); }
+  if (typeof a.name === 'string' && a.name.trim()) f.name = a.name.trim().slice(0, 40);
+  if (isColor(a.color)) f.color = a.color;
+  if (typeof a.on === 'boolean') f.on = a.on;
+  save();
+  calKey = ''; pushCalendar();
+  return calendarList();
+}
 
 // ---------------------------------------------------------------- focus mode
 // While a focus session runs (the buddy's focus timer, or every class period when "Focus
@@ -1675,7 +1881,7 @@ function ensureIsland() {
     island.setBackgroundColor('#00000000');
     island.setVisible(false);
     islandReady = new Promise((r) => island.webContents.once('did-finish-load', r));
-    island.webContents.on('did-finish-load', () => { pushIslandConfig(); schoolKey = ''; pushSchool(); });
+    island.webContents.on('did-finish-load', () => { pushIslandConfig(); schoolKey = ''; pushSchool(); calKey = ''; pushCalendar(); });
     // Shortcuts still work while the find box in the buddy has the keyboard.
     island.webContents.on('before-input-event', (e, input) => {
       if (input.type === 'keyDown' && (input.control || input.meta) && input.key.toLowerCase() === 'f') return; // the box selects its text
@@ -2207,6 +2413,7 @@ function setSetting(key, value) {
   if (key === 'tabsLayout') { topDrawer = false; overlay = false; }
   if (key === 'islandBuddy' || key === 'breakEvery' || key.startsWith('buddy')) { if (key === 'breakEvery') breakAt = 0; ensureIsland().then(pushIslandConfig); }
   if (key === 'schoolIsland' || key === 'school') { schoolKey = ''; pushSchool(); }
+  if (key === 'calSchool' || key === 'school') { calKey = ''; pushCalendar(); }
   // Privacy changes take effect on the current page right away.
   if (['blockAds', 'blockCookies', 'stripParams', 'gpc'].includes(key) && prev !== value) {
     const wc = activeWc();
@@ -2593,6 +2800,7 @@ function setupIpc() {
     else { wc.stopFindInPage('clearSelection'); island.webContents.send('found', null); }
   });
   ipcMain.on('island:findClose', (e) => { if (fromIsland(e)) closeFind(); });
+  ipcMain.on('island:calendar', (e) => { if (fromIsland(e)) openCalendar(); });
   ipcMain.on('island:taskStop', (e) => { if (fromIsland(e)) { stopPowerSchoolImport(); islandTask(null); } });
   ipcMain.on('island:hideBuddy', (e) => {
     if (!fromIsland(e)) return;
@@ -2752,6 +2960,21 @@ function setupIpc() {
   ipcMain.handle('settings:focusState', (e) => (fromSettings(e) ? { until: focusUntil > Date.now() ? focusUntil : 0, now: focusInfo() } : null));
   // PowerSchool import, from setup or Settings › School.
   ipcMain.handle('settings:schoolImport', (e, host) => (fromSettings(e) ? startPowerSchoolImport(host, e.sender) : null));
+  ipcMain.handle('settings:isDefault', (e) => (fromSettings(e) ? isDefaultBrowser() : null));
+  ipcMain.handle('settings:makeDefault', (e) => (fromSettings(e) ? makeDefaultBrowser() : null));
+  ipcMain.handle('settings:calendars', (e) => (fromSettings(e) ? calendarList() : null));
+  ipcMain.handle('settings:calAdd', (e, url, name) => (fromSettings(e) ? calendarAdd(url, name) : null));
+  ipcMain.handle('settings:calEdit', (e, id, a) => (fromSettings(e) ? calendarEdit(String(id), a) : null));
+  ipcMain.handle('settings:calRefresh', async (e) => { if (!fromSettings(e)) return null; await refreshCalendars(); return calendarList(); });
+  ipcMain.on('settings:openCalendar', (e) => { if (fromSettings(e)) openCalendar(); });
+  // The calendar page: everything between two moments (at most ~6 weeks at a time).
+  ipcMain.handle('cal:range', (e, from, to) => {
+    if (!/^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL())) return null;
+    const a = Number(from); const b = Number(to);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a || b - a > 45 * 86400000) return null;
+    return { items: calItems(a, b), calendars: [...settings.calendars.filter((f) => f.on !== false).map((f) => ({ id: f.id, name: f.name, color: f.color })), ...(settings.school && settings.calSchool ? [{ id: 'school', name: 'School', color: '#8B949E' }] : [])], empty: !settings.calendars.length && !(settings.school && settings.calSchool) };
+  });
+  ipcMain.on('cal:settings', (e) => { if (/^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL())) openSettings('calendar'); });
   ipcMain.handle('settings:schoolGuess', (e) => (fromSettings(e) ? powerSchoolHost('') : null));
 
   // School schedule (settings page).
@@ -2891,6 +3114,7 @@ if (!app.requestSingleInstanceLock()) {
       if (hostname === 'welcome') return net.fetch(pathToFileURL(page('welcome.html')).toString());
       if (hostname === 'features') return net.fetch(pathToFileURL(page('features.html')).toString());
       if (hostname === 'focus') return net.fetch(pathToFileURL(page('focus.html')).toString());
+      if (hostname === 'calendar') return net.fetch(pathToFileURL(page('calendar.html')).toString());
       // the app's own icons (tab favicons for the new tab page and Settings), nothing else
       if (hostname === 'assets') {
         const name = new URL(req.url).pathname.slice(1);
@@ -2943,6 +3167,7 @@ if (!app.requestSingleInstanceLock()) {
       toast({ type: 'success', title: `Stratos ${st.version} is ready ✨`, description: 'It installs the next time you close Stratos, or restart now.', duration: 15000, button: { title: 'Restart', onClick: () => updater.install() } });
     });
     if (settings.islandBuddy) setTimeout(() => ensureIsland(), 300); // the buddy is always there
+    if (settings.calendars.length) setTimeout(() => refreshCalendars(), 4000);
   });
 
   app.on('before-quit', writeState);

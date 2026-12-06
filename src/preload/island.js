@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('islandApi', {
   onConfig: (fn) => ipcRenderer.on('config', (_e, c) => fn(c)),
   onDev: (fn) => ipcRenderer.on('dev', (_e, d) => fn(d)),
   onFocus: (fn) => ipcRenderer.on('focus', (_e, end, len) => fn(end, len)),
+  onCalendar: (fn) => ipcRenderer.on('calendar', (_e, c) => fn(c || null)),
+  openCalendar: () => ipcRenderer.send('island:calendar'),
   onTask: (fn) => ipcRenderer.on('task', (_e, t) => fn(t || null)),
   onFind: (fn) => ipcRenderer.on('find', (_e, open) => fn(!!open)),
   onFound: (fn) => ipcRenderer.on('found', (_e, r) => fn(r)),

@@ -90,6 +90,29 @@
     .seg { display: inline-flex; background: rgba(0,0,0,.3); border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
     .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
     .seg button.on { background: rgba(255,255,255,.14); color: var(--fg); }
+    .defbar { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 22px; border-radius: 16px;
+      background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 22%, transparent), rgba(255,255,255,.04)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+    .defbar[hidden] { display: none; }
+    .defbar img { width: 38px; height: 38px; flex: none; }
+    .defbar div { flex: 1; min-width: 0; }
+    .defbar b { display: block; font-size: 14.5px; }
+    .defbar small { color: var(--muted); font-size: 12.5px; }
+    .defx { border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 6px; border-radius: 8px; cursor: pointer; }
+    .defx:hover { background: rgba(255,255,255,.08); color: var(--fg); }
+    .ilink { color: var(--accent); text-decoration: none; font-weight: 550; }
+    .ilink:hover { text-decoration: underline; }
+    .calrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.035); }
+    .calrow input[type=color] { width: 22px; height: 22px; border: 0; padding: 0; background: none; border-radius: 6px; cursor: pointer; flex: none; }
+    .calrow .field { flex: 1; min-width: 0; height: 32px; }
+    .calrow small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .calrow small.err { color: #ff8f8f; white-space: normal; }
+    .calrow.off { opacity: .55; }
+    .calnote { color: var(--muted); font-size: 12.5px; min-height: 1em; }
+    .calnote.err { color: #ff8f8f; }
+    .calhelp { font-size: 13px; color: var(--muted); }
+    .calhelp summary { cursor: pointer; color: var(--fg); font-weight: 550; }
+    .calhelp ol { margin: 8px 0; padding-left: 20px; line-height: 1.7; }
+    .calhelp b { color: var(--fg); font-weight: 600; }
     .pstable { overflow: auto; max-height: 420px; border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 12px; }
     .pstable table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     .pstable th { position: sticky; top: 0; background: #1d1f29; text-align: left; font-weight: 650; color: var(--fg); }
@@ -239,6 +262,7 @@
     <a href="#search"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg>Search</a>
     <a href="#buddy"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg>Buddy</a>
     <a href="#school"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>School</a>
+    <a href="#calendar"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Calendar</a>
     <a href="#passwords"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM13 11l-8.5 8.5M7.5 16.5l2 2M5 19l2 2"/></svg>Passwords</a>
     <a href="#import"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Import data</a>
     <a href="#keys"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>Shortcuts</a>
@@ -247,6 +271,12 @@
 
   <main><div class="wrap">
     <p class="no-results" id="noResults" hidden>No settings match that.</p>
+    <div class="defbar" id="defBar" hidden>
+      <img src="stratos://assets/icon.png" alt="">
+      <div><b>Make Stratos your default browser</b><small id="defNote">Links from other apps, email and chats open here.</small></div>
+      <button class="btn accent" id="defBtn">Make default</button>
+      <button class="defx" id="defX" title="Not now">×</button>
+    </div>
     <section id="look">
       <h2>Look &amp; Feel</h2>
       <p class="sub">Colors, dark mode and how the page sits in the window.</p>
@@ -545,6 +575,31 @@
       </div>
     </section>
 
+    <section id="calendar">
+      <h2>Calendar</h2>
+      <p class="sub">Add your calendars and Stratos puts them together with your classes. The buddy shows what's next, and <a href="#" id="calOpen" class="ilink">stratos://calendar</a> has the whole week.</p>
+      <div class="card">
+        <div class="row col">
+          <div class="label"><b>Your calendars</b><small>Links stay on this computer. Stratos checks them every 30 minutes.</small></div>
+          <div id="calList" style="display:grid;gap:6px"></div>
+          <div style="display:flex;gap:8px"><input class="field" id="calUrl" placeholder="Paste a calendar link (.ics or webcal://)" spellcheck="false" autocomplete="off" style="flex:1"><input class="field" id="calName" placeholder="Name (optional)" maxlength="40" style="width:150px"><button class="btn" id="calAddBtn">Add</button></div>
+          <small class="calnote" id="calNote"></small>
+          <details class="calhelp"><summary>Where do I find my Google Calendar link?</summary>
+            <ol><li>Open Google Calendar on a computer and click the gear › <b>Settings</b>.</li><li>On the left, under <b>Settings for my calendars</b>, click your calendar.</li><li>Scroll to <b>Integrate calendar</b> and copy <b>Secret address in iCal format</b>.</li><li>Paste it above. Keep it private: anyone with the link can see that calendar.</li></ol>
+            <p>Outlook: Settings › Calendar › Shared calendars › Publish a calendar, then copy the ICS link. iCloud: share the calendar as a Public Calendar and copy the link.</p>
+          </details>
+        </div>
+        <div class="row">
+          <div class="label"><b>Show my classes</b><small>Your school schedule appears in the calendar too.</small></div>
+          <label class="switch"><input type="checkbox" data-key="calSchool"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Heads-up before events</b><small>The buddy tells you five minutes before something on your calendars starts.</small></div>
+          <label class="switch"><input type="checkbox" data-key="calAlerts"><span></span></label>
+        </div>
+      </div>
+    </section>
+
     <section id="passwords">
       <h2>Passwords</h2>
       <p class="sub" id="pwSub">Stratos offers to save a password when you sign in, and to fill it next time. Passwords are locked with your system keyring.</p>
@@ -586,6 +641,10 @@
         <a class="news-all" href="https://github.com/agsid/stratos/blob/main/CHANGELOG.md" target="_blank">Full changelog</a>
       </div>
       <div class="card">
+        <div class="row">
+          <div class="label"><b>Default browser</b><small id="defAbout">Checking…</small></div>
+          <button class="btn" id="defBtn2">Make default</button>
+        </div>
         <div class="row">
           <div class="label"><b>Updates</b><small id="updNote">Stratos updates itself: new versions download in the background and install the next time you close it.</small></div>
           <button class="btn" id="updBtn">Check now</button>
@@ -901,6 +960,73 @@
       $('#psNote').textContent = `Got ${d.classes} classes from PowerSchool.`;
       I = await api.get(); render(); renderSchool();
     });
+    // Default browser
+    async function renderDefault() {
+      const d = await api.isDefault?.();
+      const later = Number(localStorage.getItem('defLater') || 0) > Date.now();
+      $('#defBar').hidden = d !== false || later;
+      $('#defAbout').textContent = d === true ? 'Stratos is your default browser. 🎉' : d === false ? 'Links from other apps open in another browser.' : 'Pick Stratos in your system settings under Default Applications.';
+      $('#defBtn2').hidden = d === true;
+    }
+    const makeDefault = async (btn) => {
+      btn.disabled = true;
+      const r = await api.makeDefault();
+      btn.disabled = false;
+      const msg = r?.error ? r.error : r?.opened ? 'Pick Stratos as your web browser in the window that opened.' : 'Done! Links open in Stratos now.';
+      $('#defNote').textContent = msg;
+      $('#defAbout').textContent = msg;
+      if (r?.opened) { const t = setInterval(async () => { if (await api.isDefault()) { clearInterval(t); renderDefault(); } }, 3000); setTimeout(() => clearInterval(t), 120000); }
+      else renderDefault();
+    };
+    $('#defBtn').onclick = () => makeDefault($('#defBtn'));
+    $('#defBtn2').onclick = () => makeDefault($('#defBtn2'));
+    $('#defX').onclick = () => { localStorage.setItem('defLater', String(Date.now() + 14 * 86400000)); $('#defBar').hidden = true; };
+    renderDefault();
+    addEventListener('focus', renderDefault);
+
+    // Calendar
+    const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+    async function renderCalendars(list) {
+      list = list || await api.calendars?.();
+      if (!list) return;
+      const box = $('#calList');
+      if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') return;
+      box.replaceChildren();
+      if (!list.length) box.append(el('span', 'empty', 'None yet. Paste a link below.'));
+      for (const c of list) {
+        const row = el('div', `calrow${c.on ? '' : ' off'}`);
+        const col = el('input'); col.type = 'color'; col.value = c.color; col.title = 'Color';
+        col.onchange = async () => renderCalendars(await api.calEdit(c.id, { color: col.value }));
+        const name = el('input', 'field'); name.value = c.name; name.maxLength = 40;
+        name.onchange = async () => { await api.calEdit(c.id, { name: name.value }); };
+        name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
+        const info = el('small', c.error ? 'err' : '', c.error ? c.error : `${c.host} · ${c.events} events · ${ago(c.at)}`);
+        const sw = el('label', 'switch'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = c.on; sw.append(cb, el('span')); sw.title = c.on ? 'Shown' : 'Hidden';
+        cb.onchange = async () => renderCalendars(await api.calEdit(c.id, { on: cb.checked }));
+        const x = el('button', 'btn danger', 'Remove');
+        x.onclick = async () => { if (confirm(`Remove "${c.name}"?`)) renderCalendars(await api.calEdit(c.id, { remove: true })); };
+        row.append(col, name, info, sw, x);
+        box.append(row);
+      }
+    }
+    const calAdd = async () => {
+      const url = $('#calUrl').value.trim();
+      if (!url) { $('#calUrl').focus(); return; }
+      $('#calAddBtn').disabled = true;
+      $('#calNote').className = 'calnote'; $('#calNote').textContent = 'Loading your calendar…';
+      const r = await api.calAdd(url, $('#calName').value);
+      $('#calAddBtn').disabled = false;
+      if (r?.error) { $('#calNote').className = 'calnote err'; $('#calNote').textContent = r.error; return; }
+      $('#calNote').textContent = 'Added! It\'s in the buddy and the calendar page now.';
+      $('#calUrl').value = ''; $('#calName').value = '';
+      renderCalendars(r.list);
+    };
+    $('#calAddBtn').onclick = calAdd;
+    $('#calUrl').onkeydown = (e) => { if (e.key === 'Enter') calAdd(); };
+    $('#calOpen').onclick = (e) => { e.preventDefault(); api.openCalendar(); };
+    renderCalendars();
+    setInterval(() => { if (location.hash === '#calendar') renderCalendars(); }, 60000);
+
     // Focus
     const SITE_RE = /^[a-z0-9.-]{3,80}$/;
     function renderFocus() {

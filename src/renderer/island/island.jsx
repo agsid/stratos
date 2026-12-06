@@ -280,7 +280,24 @@ function CustomChip({ startTimer }) {
 }
 
 // Hovered or clicked: the buddy's home card.
-function Home({ now, school, timerEnd, startTimer, stopTimer, breakIn, innerRef, look }) {
+// What's next today, from your calendars and classes. Click for the whole week.
+function Agenda({ cal, now }) {
+  const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?(AM|PM)$/i, (m) => m.trim().toLowerCase());
+  return (
+    <button className="hcal" onClick={(e) => { e.stopPropagation(); api.openCalendar?.(); }} title="Open your calendar">
+      <span className="hcal-h"><Icon d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />{cal.when}<i>Calendar ›</i></span>
+      {cal.items.map((e, i) => (
+        <span key={i} className={`hev${e.start <= now && now < e.end ? ' now' : ''}`}>
+          <span className="hdot" style={{ background: e.color || '#85B7EB' }} />
+          <span className="hev-t">{e.allDay ? 'All day' : e.start <= now && now < e.end ? 'Now' : time(e.start)}</span>
+          <span className="hev-n">{e.title}</span>
+        </span>
+      ))}
+    </button>
+  );
+}
+
+function Home({ now, school, cal, timerEnd, startTimer, stopTimer, breakIn, innerRef, look }) {
   const d = new Date(now);
   return (
     <div className="layer home-l">
@@ -293,7 +310,8 @@ function Home({ now, school, timerEnd, startTimer, stopTimer, breakIn, innerRef,
           </div>
           <button className="snap" onClick={(e) => { e.stopPropagation(); api.screenshot(); }} title="Screenshot an area (Ctrl+Shift+X)"><Icon d={I.shot} /></button>
         </div>
-        {school?.summary && <div className="hline"><span className="hdot" style={{ background: school.color || '#a78bfa' }} />{school.summary}</div>}
+        {cal?.items?.length > 0 && <Agenda cal={cal} now={now} />}
+        {school?.summary && !cal?.items?.length && <div className="hline"><span className="hdot" style={{ background: school.color || '#a78bfa' }} />{school.summary}</div>}
         <div className="hfocus">
           <span className="hlabel"><Icon d={I.timer} />Focus</span>
           {timerEnd ? (
@@ -331,6 +349,7 @@ function App() {
   const [find, setFind] = useState(0);   // > 0 while the find box is open (bumps to refocus)
   const [found, setFound] = useState(null);
   const [task, setTask] = useState(null);
+  const [cal, setCal] = useState(null);
   const [happy, setHappy] = useState(false);
   const happyT = useRef(0);
   // happy for a little while; after a message, it lasts past it so the hop is seen
@@ -360,6 +379,7 @@ function App() {
     api.onFind?.((open) => { setFind((n) => (open ? n + 1 : 0)); if (!open) setFound(null); });
     api.onFound?.(setFound);
     api.onTask?.(setTask);
+    api.onCalendar?.(setCal);
     // a focus session started from Settings or the new tab page runs the same timer
     api.onFocus?.((end, len) => { setTimerLen(len); setTimerEnd(end); setNow(Date.now()); });
     // the pointer over the page, relayed by the browser, for the buddy's eyes
@@ -480,7 +500,7 @@ function App() {
           <Buddy look={look} mood={mood} now={now} timerEnd={timerEnd} talking={talking} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />
           {state === 'home' && (
             <Home
-              look={look} now={now} school={sch} timerEnd={timerEnd} breakIn={breakIn} innerRef={homeRef}
+              look={look} now={now} school={sch} cal={cal} timerEnd={timerEnd} breakIn={breakIn} innerRef={homeRef}
               startTimer={(m) => { setTimerLen(m * 60000); setTimerEnd(Date.now() + m * 60000); setNow(Date.now()); }}
               stopTimer={() => setTimerEnd(0)}
             />

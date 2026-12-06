@@ -374,4 +374,4 @@ const PRESETS = {
   wilton: { name: 'Wilton High School', powerschool: 'wilton.powerschool.com', schedule: '/guardian/myschedule.html' },
 };
 
-module.exports = { PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };
+module.exports = { periodsFor, PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };

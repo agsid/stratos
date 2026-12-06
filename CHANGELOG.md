@@ -3,7 +3,12 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
-## 1.2.1
+## 1.3.0
+- Calendar: add your Google Calendar (its secret iCal link) or any .ics / webcal link, and
+  Stratos puts your events and your classes together. Hover the buddy for what's next today,
+  open stratos://calendar for the week, and get a heads-up five minutes before an event.
+- A "Make default" button (top of Settings and in About) makes Stratos your default browser.
+  On Windows it opens Default apps with Stratos picked.
 - Getting your classes from PowerSchool now starts fresh: the old "Block 1–8" classes are
   removed, and courses with the same name (like several Study Halls) become one class.
 - Settings › School shows the class table exactly as PowerSchool had it, so you can check
