@@ -3,6 +3,17 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.1.2
+
+- Extensions live behind one puzzle button now, instead of a row of tiny icons squeezed into
+  the top bar. Click it to see them all and run one; right-click one for its options.
+- Side panel extensions work: extensions that open a sidebar in Chrome (AI helpers, note
+  takers) dock a panel to the right of the page, with a header to reload or close it.
+- Extensions that click and type for you can now control a web page tab, and Stratos tells you
+  when one starts.
+- Settings: the search box's magnifier sits inside the box again, the stray half-circle on the
+  left is gone, and the scrollbar is slim instead of plain white.
+
 ## 1.1.1
 
 - New look: the Stratos logo, three calm layers in teal and blue. "Calm interface. Layered

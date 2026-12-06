@@ -16,7 +16,9 @@
     button { font: inherit; color: inherit; cursor: pointer; }
     nav { width: 230px; flex: none; padding: 36px 14px; border-right: 1px solid var(--line); }
     nav h1 { font-size: 20px; font-weight: 650; margin: 0 10px 16px; letter-spacing: -.3px; }
-    .nsearch { position: relative; margin: 0 2px 14px; }
+    .nsearch { position: relative; display: block; margin: 0 2px 14px; }
+    /* slim scrollbars that match the page instead of the stock white ones */
+    * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
     .nsearch .ni { position: absolute; left: 10px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
     .nsearch input {
       width: 100%; height: 38px; padding: 0 34px 0 36px; border-radius: 999px; border: 1px solid var(--line);
@@ -56,7 +58,8 @@
       /* search: just the magnifier; it opens out over the page while you type */
       nav { position: relative; z-index: 3; }
       .nsearch { display: block; margin: 0 0 14px; width: 44px; transition: width .25s cubic-bezier(.22,1,.36,1); }
-      .nsearch input { padding-left: 34px; color: transparent; }
+      .nsearch input { padding: 0 0 0 34px; color: transparent; }
+      .nsearch:focus-within input, .nsearch:has(input:not(:placeholder-shown)) input { padding-right: 34px; }
       .nsearch kbd { display: none; }
       .nsearch .ni { left: 14px; }
       .nsearch input::placeholder { color: transparent; }

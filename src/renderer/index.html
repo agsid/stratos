@@ -14,7 +14,7 @@
         <button data-win="min" class="dot yellow" title="Minimize"></button>
         <button data-win="max" class="dot green" title="Maximize"></button>
       </div>
-      <browser-action-list id="extActions" alignment="bottom left"></browser-action-list>
+      <button id="extActions" class="icon" title="Extensions" hidden><svg viewBox="0 0 24 24"><path d="M10 4.5a2 2 0 1 1 4 0V6h3a1 1 0 0 1 1 1v3h-1.5a2 2 0 1 0 0 4H18v3a1 1 0 0 1-1 1h-3v-1.5a2 2 0 1 0-4 0V18H7a1 1 0 0 1-1-1v-3h1.5a2 2 0 1 0 0-4H6V7a1 1 0 0 1 1-1h3z"/></svg></button>
       <div class="nav">
         <button id="back" class="icon" title="Back (Alt+←)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button id="fwd" class="icon" title="Forward (Alt+→)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -37,6 +37,12 @@
       <span id="devBadge" class="devbadge" hidden></span>
       <div id="loadbar"></div>
     </div>
+
+    <section id="extPanel" class="panel" hidden>
+      <div class="ext-head"><b>Extensions</b><button id="extManage" class="ghost">Manage</button></div>
+      <div id="extList"></div>
+      <button id="extStore" class="ext-more"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Get extensions</button>
+    </section>
 
     <section id="shieldPanel" class="panel" hidden>
       <div class="sp-head">

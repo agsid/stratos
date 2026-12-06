@@ -79,7 +79,7 @@ function render() {
   cl.toggle('no-winctl', !S.showWinControls);
   cl.toggle('close-always', S.closeButton === 'always');
   if (!collapsed) root.setProperty('--sidebar', `${S.sidebarWidth}px`);
-  if (collapsed) { $('#shieldPanel').hidden = true; $('#themePanel').hidden = true; }
+  if (collapsed) { $('#shieldPanel').hidden = true; $('#themePanel').hidden = true; $('#extPanel').hidden = true; }
 
   // url bar
   const url = $('#url');
@@ -128,6 +128,8 @@ function render() {
     renderSelBar();
   }
   renderPanes();
+  renderSidePanel();
+  renderExtensions();
   renderWorkspaces();
   renderDownloads();
   renderTheme(ws);
@@ -345,6 +347,33 @@ document.addEventListener('keydown', (e) => {
 });
 window.drift.on('group-rename', (gid) => setTimeout(() => renameGroup(gid), 60));
 
+// Extension side panel: its header (icon, name, reload, close) above the docked panel.
+function renderSidePanel() {
+  let h = $('#sideHead');
+  const sp = S.sidePanel;
+  if (!sp || !sp.rect) { if (h) h.remove(); return; }
+  if (!h) {
+    h = el('div', 'pane-head on side-head'); h.id = 'sideHead';
+    const img = new Image(); img.className = 'sicon';
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    img.onload = () => { img.style.visibility = ''; };
+    const name = el('span', 'title');
+    const re = el('button', 'pbtn'); re.title = 'Reload';
+    re.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>';
+    re.addEventListener('click', () => send('reloadSidePanel'));
+    const x = el('button', 'pbtn'); x.title = 'Close side panel'; x.innerHTML = X_SVG;
+    x.addEventListener('click', () => send('closeSidePanel'));
+    h.append(img, name, re, x);
+    document.body.append(h);
+  }
+  const r = sp.rect;
+  Object.assign(h.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  const img = h.querySelector('.sicon');
+  const src = `crx://extension-icon/${sp.id}/32/2?tabId=-1&partition=_self`;
+  if (img.getAttribute('src') !== src) img.src = src;
+  h.querySelector('.title').textContent = sp.name;
+}
+
 // Split view: a slim header over each half, with "make this tab full size" and close.
 function renderPanes() {
   let box = $('#panes');
@@ -381,7 +410,7 @@ const homes = new Map();
 const TOP_PARTS = [
   ['.winctl', 'r1'], ['#essentials', 'r1'], ['#tabs', 'r1'], ['#newtab', 'r1'],
   ['.nav', 'r2'], ['.urlwrap', 'r2'], ['#extActions', 'r2'], ['#switcher', 'r2'], ['.bottombar', 'r2'],
-  ['#shieldPanel', 'drawer'], ['#themePanel', 'drawer'], ['#findbar', 'drawer'], ['#emojiPanel', 'drawer'],
+  ['#shieldPanel', 'drawer'], ['#extPanel', 'drawer'], ['#themePanel', 'drawer'], ['#findbar', 'drawer'], ['#emojiPanel', 'drawer'],
   ['.view[data-view="media"]', 'drawer'], ['.view[data-view="downloads"]', 'drawer'], ['.view[data-view="history"]', 'drawer'],
 ];
 function applyLayoutMode(top) {
@@ -412,7 +441,7 @@ function applyLayoutMode(top) {
 // In the top layout, opening a panel or a view opens the drawer; closing the last one shuts it.
 function syncDrawer() {
   if (!layoutTop || !S) return;
-  const open = !$('#shieldPanel').hidden || !$('#themePanel').hidden || !$('#findbar').hidden || !$('#emojiPanel').hidden || view !== 'tabs';
+  const open = !$('#shieldPanel').hidden || !$('#extPanel').hidden || !$('#themePanel').hidden || !$('#findbar').hidden || !$('#emojiPanel').hidden || view !== 'tabs';
   if (open !== !!S.topDrawer) send('drawer', open);
 }
 new MutationObserver(syncDrawer).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
@@ -688,8 +717,71 @@ $('#reload').addEventListener('click', () => send('reload'));
 $('#newtab').addEventListener('click', () => send('newTab'));
 $('#addWs').addEventListener('click', () => send('addWs'));
 $('#settingsBtn').addEventListener('click', () => send('openSettings'));
-$('#shield').addEventListener('click', () => { $('#shieldPanel').hidden = !$('#shieldPanel').hidden; $('#themePanel').hidden = true; });
-$('#themeBtn').addEventListener('click', () => { $('#themePanel').hidden = !$('#themePanel').hidden; $('#shieldPanel').hidden = true; render(); });
+$('#shield').addEventListener('click', () => { $('#shieldPanel').hidden = !$('#shieldPanel').hidden; $('#themePanel').hidden = true; $('#extPanel').hidden = true; });
+$('#themeBtn').addEventListener('click', () => { $('#themePanel').hidden = !$('#themePanel').hidden; $('#shieldPanel').hidden = true; $('#extPanel').hidden = true; render(); });
+
+// ---------------------------------------------------------------- extensions
+// One puzzle button instead of a row of squeezed icons. The dropdown lists every extension;
+// clicking one runs it the way Chrome would: its popup, its side panel, or its click handler.
+const ext = { actions: [], activeTabId: -1 };
+const SIDE_ICON = '<svg class="eside" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M14 5v14"/></svg>';
+let extWanted = false; // the puzzle was clicked in the collapsed strip: open once expanded
+function renderExtensions() {
+  const btn = $('#extActions');
+  btn.hidden = !ext.actions.length;
+  if (!ext.actions.length) $('#extPanel').hidden = true;
+  if (extWanted && !document.body.classList.contains('collapsed')) { extWanted = false; $('#extPanel').hidden = false; }
+  btn.classList.toggle('on', !$('#extPanel').hidden);
+  const list = $('#extList');
+  // Rebuild only when something shown changed (render() runs on every state update).
+  const sig = JSON.stringify([ext.actions.map((a) => [a.id, a.title, a.iconModified, a.tabs?.[ext.activeTabId]?.text ?? a.text]), ext.activeTabId, S?.extSide]);
+  if (list.dataset.sig === sig) return;
+  list.dataset.sig = sig;
+  list.replaceChildren();
+  const side = new Set(S?.extSide || []);
+  for (const a of ext.actions) {
+    const row = el('button', 'ext-row');
+    const name = a.title || a.name || 'Extension';
+    const q = new URLSearchParams({ tabId: String(ext.activeTabId), partition: '_self' });
+    if (a.iconModified) q.append('t', a.iconModified);
+    const img = new Image();
+    img.src = `crx://extension-icon/${a.id}/32/2?${q}`;
+    img.onerror = () => { const l = el('span', 'eletter', name.charAt(0).toUpperCase()); img.replaceWith(l); };
+    const label = el('span', null, name);
+    row.append(img, label);
+    const text = a.tabs?.[ext.activeTabId]?.text ?? a.text;
+    if (text) row.append(el('b', 'ebadge', text));
+    if (side.has(a.id)) row.insertAdjacentHTML('beforeend', SIDE_ICON);
+    row.title = name;
+    const fire = (type) => {
+      $('#extPanel').hidden = true;
+      renderExtensions();
+      const r = btn.getBoundingClientRect();
+      window.browserAction?.activate('_self', { eventType: type, extensionId: a.id, tabId: ext.activeTabId, alignment: 'bottom left', anchorRect: { x: r.left, y: r.top, width: r.width, height: r.height } });
+    };
+    row.addEventListener('click', () => fire('click'));
+    row.addEventListener('contextmenu', (e) => { e.preventDefault(); fire('contextmenu'); });
+    list.append(row);
+  }
+}
+if (window.browserAction) {
+  window.browserAction.addEventListener('update', (st) => {
+    ext.actions = (st.actions || []).slice().sort((x, y) => (x.title || '').localeCompare(y.title || ''));
+    ext.activeTabId = st.activeTabId ?? -1;
+    renderExtensions();
+  });
+  window.browserAction.addObserver('_self');
+  window.browserAction.getState('_self');
+}
+$('#extActions').addEventListener('click', () => {
+  if (document.body.classList.contains('collapsed')) { extWanted = true; send('peek'); return; }
+  $('#extPanel').hidden = !$('#extPanel').hidden;
+  $('#shieldPanel').hidden = true; $('#themePanel').hidden = true;
+  if (!$('#extPanel').hidden) window.browserAction?.getState('_self');
+  renderExtensions();
+});
+$('#extManage').addEventListener('click', () => { $('#extPanel').hidden = true; renderExtensions(); send('openSettings', 'extensions'); });
+$('#extStore').addEventListener('click', () => { $('#extPanel').hidden = true; renderExtensions(); send('openWebStore'); });
 $('#tpDark').addEventListener('change', (e) => send('set', 'darkMode', e.target.checked));
 $('#tpAll').addEventListener('click', () => { $('#themePanel').hidden = true; send('openSettings'); });
 $('#spToggle').addEventListener('change', () => send('toggleShields'));

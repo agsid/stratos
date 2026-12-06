@@ -49,15 +49,30 @@ body.right #sidebar { left: auto; right: var(--m); }
 
 /* ------------------------------------------------------------ top bar */
 .topbar { display: flex; align-items: center; gap: 4px; height: 30px; -webkit-app-region: drag; padding-left: 4px; flex: none; }
-.topbar button, .topbar browser-action-list { -webkit-app-region: no-drag; }
+.topbar button { -webkit-app-region: no-drag; }
 .winctl { display: flex; gap: 7px; }
 .dot { width: 12px; height: 12px; border-radius: 50%; transition: transform .3s var(--bounce), background .15s; }
 .dot:hover { transform: scale(1.25); }
 .dot.red { background: #ff5f57; } .dot.yellow { background: #febc2e; } .dot.green { background: #28c840; }
 .winctl:not(:hover) .dot { background: rgba(255, 255, 255, .18); }
-#extActions { flex: 1; display: flex; justify-content: flex-end; min-width: 0; overflow: hidden; }
-#extActions::part(action) { width: 26px; height: 26px; border-radius: 7px; background-size: 16px; }
-#extActions::part(action):hover { background-color: var(--hover); }
+#extActions { margin-left: auto; flex: none; }
+#extActions[hidden] { display: none; }
+#extActions.on { background: var(--hover); color: var(--fg); }
+#extActions:not([hidden]) + .nav { margin-left: 0; }
+/* extensions dropdown: one row per extension; clicking runs it (popup, side panel or action) */
+.ext-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 6px 4px; }
+.ext-head b { font-size: 12.5px; font-weight: 650; }
+#extList { display: flex; flex-direction: column; gap: 1px; max-height: 260px; overflow-y: auto; scrollbar-width: none; }
+.ext-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 9px; text-align: left; color: var(--fg); font-size: 13px; transition: background .15s; }
+.ext-row:hover { background: var(--hover); }
+.ext-row img, .ext-row .eletter { width: 18px; height: 18px; flex: none; border-radius: 5px; }
+.ext-row .eletter { display: grid; place-items: center; font-size: 10.5px; font-weight: 700; background: var(--accent); color: #fff; }
+.ext-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-row .ebadge { flex: none; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: #fff; }
+.ext-row .eside { flex: none; width: 15px; height: 15px; color: var(--muted); }
+.ext-more { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 7px 8px; border-radius: 9px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); border-radius: 0 0 9px 9px; }
+.ext-more:hover { color: var(--fg); background: var(--hover); }
+.ext-more svg { width: 15px; height: 15px; }
 .nav { display: flex; gap: 1px; margin-left: auto; }
 .icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); transition: transform .35s var(--bounce), background .15s, color .15s; }
 .icon:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
@@ -269,12 +284,15 @@ body.close-always .tab .close { display: grid; }
 /* ------------------------------------------------------------ collapsed: floating favicon strip */
 body.collapsed { --sidebar: 64px; }
 body.collapsed #sidebar { padding: 8px 4px; align-items: center; }
-body.collapsed .winctl, body.collapsed #back, body.collapsed #fwd, body.collapsed #extActions,
+body.collapsed .winctl, body.collapsed #back, body.collapsed #fwd,
 body.collapsed .panel, body.collapsed #wsTitle, body.collapsed .switcher,
 body.collapsed .wslist, body.collapsed #addWs, body.collapsed #themeBtn,
 body.collapsed .tab .title, body.collapsed .tab .close, body.collapsed .tab .audio, body.collapsed .newtab span { display: none !important; }
 body.collapsed .topbar { justify-content: center; padding: 0; width: 100%; }
 body.collapsed .nav { margin: 0; }
+/* the puzzle stacks under reload; clicking it opens the sidebar with the extensions list */
+body.collapsed .topbar:has(#extActions:not([hidden])) { flex-direction: column; height: auto; gap: 2px; }
+body.collapsed #extActions { order: 2; margin: 0; }
 /* Every row keeps the same height collapsed and hover-expanded, so the tabs never move
    under the pointer when the card widens: the URL bar shrinks to its shield button, the
    divider keeps its space, and Essentials show when it expands on hover. Collapsed, they
@@ -349,6 +367,8 @@ body.collapsed .tab.split .half + .half::before, body.collapsed .tab.split .unsp
 .pane-head .pbtn { flex: none; width: 24px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); transition: background .15s, color .15s, transform .3s var(--bounce); }
 .pane-head .pbtn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pane-head .pbtn:hover { background: var(--active); color: var(--fg); transform: scale(1.08); }
+.side-head { z-index: 5; }
+.side-head .sicon { width: 15px; height: 15px; border-radius: 4px; flex: none; }
 
 /* ------------------------------------------------------------ tab groups */
 /* Shift+click picks tabs (outlined); the bar at the bottom groups them. A group is a colored

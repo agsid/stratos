@@ -2,7 +2,7 @@
 // Stratos — a Zen-style privacy browser built on Electron (Chromium).
 const {
   app, BaseWindow, WebContentsView, ipcMain, session, Menu, clipboard,
-  protocol, net, shell, dialog, nativeTheme, nativeImage, ClipboardItem, screen,
+  protocol, net, shell, dialog, nativeTheme, nativeImage, ClipboardItem, screen, webContents,
 } = require('electron');
 const school = require('./school');
 const passwords = require('./passwords');
@@ -795,6 +795,8 @@ function layout() {
     const dw = topDrawer ? TOP_DRAWER : 0;
     b = { x: g + dw, y: TOP_BAR, width: Math.max(0, width - g * 2 - dw), height: Math.max(0, height - TOP_BAR - g) };
   } else b = { x: left, y: g, width: Math.max(0, width - left - rightGap), height: Math.max(0, height - g * 2) };
+  placeSidePanel(b);
+  if (sidePanel && !htmlFullscreen) b = { ...b, width: Math.max(0, b.width - sidePanelWidth(b) - Math.max(g, 6)) };
   contentRect = b;
   const t = tabs.get(activeId);
   const mate = splitMate(t);
@@ -866,7 +868,7 @@ function snapshot() {
     downloads,
     ...settings, forceDarkActive, overlay,
     dev: settings.devRing && a ? devHost(a.url) : null, contentRect,
-    groups, panes: currentPanes, topDrawer, topBar: TOP_BAR, topDrawerW: TOP_DRAWER,
+    groups, panes: currentPanes, sidePanel: sidePanel ? { id: sidePanel.id, name: sidePanel.name, rect: sidePanel.head } : null, extSide: extSideIds(), topDrawer, topBar: TOP_BAR, topDrawerW: TOP_DRAWER,
   };
 }
 
@@ -1913,10 +1915,186 @@ function setOverlay(on) {
   animateLayout();
 }
 
-function openSettings() {
+function openSettings(section) {
+  const hash = typeof section === 'string' && /^[a-z]+$/.test(section) ? `#${section}` : '';
   const existing = order.find((id) => tabs.get(id).url.startsWith('stratos://settings'));
-  if (existing != null) activate(existing);
-  else createTab({ url: 'stratos://settings/', index: nextIndex() });
+  if (existing != null) {
+    activate(existing);
+    if (hash) tabs.get(existing).view?.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+  } else createTab({ url: `stratos://settings/${hash}`, index: nextIndex() });
+}
+
+// ---------------------------------------------------------------- extension side panels
+// Extensions such as AI helpers and note-takers live in Chrome's side panel. Electron has no
+// side panel, so Stratos docks one to the right of the page: the extension's own page in a
+// view of its own, under a slim header the sidebar UI draws (name + close).
+const SIDE_FILE = path.join(USER, 'side-panels.json');
+let sideConf = {};   // extension id -> { onClick, path, enabled }
+try { sideConf = JSON.parse(fs.readFileSync(SIDE_FILE, 'utf8')) || {}; } catch { sideConf = {}; }
+let sidePanel = null; // { id, name, view, head }
+const SIDE_HEAD = 30;
+function saveSideConf() { fs.promises.writeFile(SIDE_FILE, JSON.stringify(sideConf)).catch(() => {}); }
+function sideManifestPath(ext) {
+  const m = ext?.manifest || {};
+  return m.side_panel?.default_path || null;
+}
+function sidePathFor(id) {
+  const ext = session.defaultSession.extensions.getExtension(id);
+  if (!ext) return null;
+  const c = sideConf[id] || {};
+  if (c.enabled === false) return null;
+  return c.path || sideManifestPath(ext) || c.tabPath || null;
+}
+function extSideIds() {
+  try { return session.defaultSession.extensions.getAllExtensions().filter((x) => sidePathFor(x.id)).map((x) => x.id); } catch { return []; }
+}
+// About a third of the page, 300-420px, but never more than 42% so a narrow page stays usable.
+function sidePanelWidth(b) { return Math.round(Math.min(420, Math.max(Math.min(300, b.width * 0.42), b.width * 0.34))); }
+function placeSidePanel(b) {
+  if (!sidePanel) return;
+  if (htmlFullscreen) { sidePanel.view.setVisible(false); return; }
+  const w = sidePanelWidth(b);
+  const x = b.x + b.width - w;
+  sidePanel.head = { x, y: b.y, w, h: SIDE_HEAD };
+  sidePanel.view.setBounds({ x, y: b.y + SIDE_HEAD, width: w, height: Math.max(0, b.height - SIDE_HEAD) });
+  if (typeof sidePanel.view.setBorderRadius === 'function') sidePanel.view.setBorderRadius(settings.radius);
+  sidePanel.view.setVisible(true);
+}
+function openSidePanel(id) {
+  const rel = sidePathFor(id);
+  if (!rel) return false;
+  const ext = session.defaultSession.extensions.getExtension(id);
+  let url;
+  try { url = new URL(rel, `chrome-extension://${id}/`).href; } catch { return false; }
+  if (!url.startsWith(`chrome-extension://${id}/`)) return false;
+  if (sidePanel?.id === id) { if (sidePanel.view.webContents.getURL() !== url) sidePanel.view.webContents.loadURL(url); return true; }
+  closeSidePanel(true);
+  const view = new WebContentsView({ webPreferences: { session: session.defaultSession, sandbox: true, contextIsolation: true } });
+  view.setBackgroundColor('#00000000');
+  sidePanel = { id, name: ext?.name || 'Extension', view, head: null };
+  win.contentView.addChildView(view);
+  if (island && !island.webContents.isDestroyed()) win.contentView.addChildView(island); // buddy stays on top
+  // Links the panel opens go to tabs, like in Chrome.
+  view.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/i.test(u)) createTab({ url: u, index: nextIndex() }); return { action: 'deny' }; });
+  view.webContents.on('before-input-event', (e, input) => { if (handleKey(input)) e.preventDefault(); });
+  view.webContents.loadURL(url);
+  animateLayout(); push();
+  return true;
+}
+function closeSidePanel(quiet) {
+  if (!sidePanel) return;
+  const { view } = sidePanel;
+  sidePanel = null;
+  try { win.contentView.removeChildView(view); } catch { /* window closing */ }
+  if (!view.webContents.isDestroyed()) view.webContents.close();
+  if (!quiet) { layout(); push(); }
+}
+function setupSidePanels() {
+  const api = extensions.ctx.router.apiHandler();
+  // Only the extension itself (its pages or its service worker) may drive its panel.
+  const own = (ev) => {
+    const id = ev.extension?.id;
+    const where = ev.type === 'service-worker' ? ev.sender?.scope : ev.sender?.getURL?.();
+    return !!id && typeof where === 'string' && where.startsWith(`chrome-extension://${id}/`);
+  };
+  const handle = (name, fn) => api(name, (ev, ...args) => (own(ev) ? fn(ev, ...args) : undefined));
+  const conf = (id) => (sideConf[id] ||= {});
+  handle('sidePanel.setPanelBehavior', ({ extension }, b = {}) => {
+    if (typeof b.openPanelOnActionClick === 'boolean') { conf(extension.id).onClick = b.openPanelOnActionClick; saveSideConf(); }
+  });
+  handle('sidePanel.getPanelBehavior', ({ extension }) => ({ openPanelOnActionClick: !!sideConf[extension.id]?.onClick }));
+  handle('sidePanel.setOptions', ({ extension }, o = {}) => {
+    const c = conf(extension.id);
+    // Stratos has one panel, not one per tab: a per-tab page is kept as the fallback.
+    if (o.tabId != null) { if (typeof o.path === 'string') { c.tabPath = o.path.slice(0, 500); saveSideConf(); push(); } return; }
+    if (typeof o.path === 'string') c.path = o.path.slice(0, 500);
+    if (typeof o.enabled === 'boolean') c.enabled = o.enabled;
+    saveSideConf();
+    if (c.enabled === false && sidePanel?.id === extension.id) closeSidePanel();
+    push();
+  });
+  handle('sidePanel.getOptions', ({ extension }) => {
+    const c = sideConf[extension.id] || {};
+    return { path: c.path || sideManifestPath(extension) || c.tabPath || undefined, enabled: c.enabled !== false };
+  });
+  handle('sidePanel.open', ({ extension }) => { openSidePanel(extension.id); });
+
+  // chrome.debugger, for extensions that asked for it in their manifest. Only web pages in
+  // tabs can be attached to (never Stratos' own pages), and the user is told when it starts.
+  const attached = new Map(); // webContents id -> extension id
+  const told = new Map();     // extension:tab -> when the user was last told
+  const webOk = (u) => /^https?:/i.test(u) || u === 'about:blank';
+  // Commands that reach past the one page (other targets, the browser, files on disk).
+  const BLOCKED = /^(Browser|Target|SystemInfo|Storage|Tethering|IO)\.|^Page\.setDownloadBehavior$/;
+  const tabFor = (target, extension) => {
+    if (!extension.manifest.permissions?.includes('debugger')) throw new Error('This extension cannot use the debugger');
+    const wc = target?.tabId != null ? webContents.fromId(target.tabId) : null;
+    if (!wc || wc.isDestroyed() || !wcToTab.has(wc.id)) throw new Error(`No tab with id: ${target?.tabId}`);
+    if (!webOk(wc.getURL())) throw new Error('Cannot access contents of the page');
+    return wc;
+  };
+  handle('debugger.attach', ({ extension }, target, version) => {
+    const wc = tabFor(target, extension);
+    if (attached.has(wc.id)) throw new Error(`Another debugger is already attached to the tab with id: ${wc.id}.`);
+    wc.debugger.attach(typeof version === 'string' ? version : '1.3');
+    attached.set(wc.id, extension.id);
+    const tabId = wc.id;
+    const onMsg = (_e, method, params) => extensions.ctx.router.sendEvent(extension.id, 'debugger.onEvent', { tabId }, method, params);
+    // Like Chrome: the moment the tab heads anywhere but the web (Stratos' own pages, files),
+    // the extension is let go.
+    const onNav = (d) => { if (d.isMainFrame && !webOk(d.url)) { try { wc.debugger.detach(); } catch { /* gone */ } } };
+    wc.on('did-start-navigation', onNav);
+    const onDetach = (_e, reason) => {
+      attached.delete(tabId);
+      wc.debugger.removeListener('message', onMsg);
+      if (!wc.isDestroyed()) wc.removeListener('did-start-navigation', onNav);
+      extensions.ctx.router.sendEvent(extension.id, 'debugger.onDetach', { tabId }, reason === 'target closed' ? 'target_closed' : 'canceled_by_user');
+    };
+    wc.debugger.on('message', onMsg);
+    wc.debugger.once('detach', onDetach);
+    const k = `${extension.id}:${tabId}`;
+    if (Date.now() - (told.get(k) || 0) > 10 * 60 * 1000) {
+      told.set(k, Date.now());
+      toast({ type: 'info', title: `${extension.name} is controlling this tab`, description: 'It can read the page and click or type for you.' });
+    }
+  });
+  handle('debugger.detach', ({ extension }, target) => {
+    const wc = target?.tabId != null ? webContents.fromId(target.tabId) : null;
+    if (!wc || attached.get(wc.id) !== extension.id) throw new Error('Debugger is not attached to the tab');
+    wc.debugger.detach();
+  });
+  handle('debugger.sendCommand', async ({ extension }, target, method, params) => {
+    const wc = target?.tabId != null ? webContents.fromId(target.tabId) : null;
+    if (!wc || wc.isDestroyed() || attached.get(wc.id) !== extension.id) throw new Error('Debugger is not attached to the tab');
+    if (!webOk(wc.getURL())) { try { wc.debugger.detach(); } catch { /* gone */ } throw new Error('Cannot access contents of the page'); }
+    if (BLOCKED.test(String(method))) throw new Error(`'${method}' is not allowed`);
+    // Navigating straight to a non-web address would slip past the check above.
+    if (/^Page\.navigate$/.test(method) && !webOk(String(params?.url || ''))) throw new Error('Cannot navigate there');
+    return wc.debugger.sendCommand(String(method), params || {});
+  });
+  handle('debugger.getTargets', () => order.map((id) => tabs.get(id)).filter((t) => t?.view && !t.view.webContents.isDestroyed()).map((t) => {
+    const wc = t.view.webContents;
+    return { id: String(wc.id), tabId: wc.id, type: 'page', title: wc.getTitle(), url: wc.getURL(), attached: attached.has(wc.id) };
+  }));
+  handle('sidePanel.close', ({ extension }) => { if (sidePanel?.id === extension.id) closeSidePanel(); });
+  // Clicking an extension that lives in a side panel toggles the panel (Chrome does this when
+  // the extension asks for it; Stratos also does it when there's nothing else to open).
+  const ba = extensions.api.browserAction;
+  const click = ba.activateClick.bind(ba);
+  ba.activateClick = (details) => {
+    const id = details?.extensionId;
+    const hasPanel = id && sidePathFor(id);
+    if (hasPanel) {
+      const listening = (extensions.ctx.router.listeners.get('browserAction.onClicked') || []).some((l) => l.extensionId === id);
+      const popupUrl = (() => { try { return ba.getPopupUrl(id, details.tabId); } catch { return null; } })();
+      if (sideConf[id]?.onClick || (!popupUrl && !listening)) {
+        if (sidePanel?.id === id) closeSidePanel(); else openSidePanel(id);
+        return;
+      }
+    }
+    return click(details);
+  };
+  session.defaultSession.extensions.on('extension-unloaded', (_e, ext) => { if (sidePanel?.id === ext.id) closeSidePanel(); delete sideConf[ext.id]; saveSideConf(); push(); });
 }
 
 // Popup menus would otherwise collapse the hover sidebar the moment they open.
@@ -2017,7 +2195,12 @@ function setupIpc() {
   on('setTheme', (t) => { for (const [k, v] of Object.entries(t || {})) setSetting(k, v); });
   on('set', (k, v) => setSetting(k, v));
   on('hover', (v) => setOverlay(v));
-  on('openSettings', openSettings);
+  // Open the collapsed sidebar over the page on request (its extensions button), even with
+  // hover-to-expand off; moving away collapses it as usual.
+  on('peek', () => { if (settings.sidebar || settings.tabsLayout === 'top' || overlay) return; overlay = true; push(); animateLayout(); });
+  on('openSettings', (section) => openSettings(section));
+  on('closeSidePanel', () => closeSidePanel());
+  on('reloadSidePanel', () => sidePanel?.view.webContents.reload());
   on('history', (q) => ui.webContents.send('history', queryHistory(q)));
   on('historyOpen', (url) => { if (isWeb(url)) createTab({ url, index: nextIndex() }); });
   on('historyRemove', (url) => { history = history.filter((h) => h.url !== url); saveHistory(); ui.webContents.send('history-changed'); });
@@ -2350,6 +2533,8 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     setupPrivacy(ses);
     setupIpc();
+    ses.registerPreloadScript({ id: 'stratos-extension-apis', type: 'frame', filePath: preload('extension-apis') });
+    ses.registerPreloadScript({ id: 'stratos-extension-apis-sw', type: 'service-worker', filePath: preload('extension-apis') });
     extensions = new ElectronChromeExtensions({
       session: ses,
       createTab: async (details) => {
@@ -2365,6 +2550,7 @@ if (!app.requestSingleInstanceLock()) {
         return win;
       },
     });
+    setupSidePanels();
     ElectronChromeExtensions.handleCRXProtocol(ses);
     try { await installChromeWebStore({ session: ses }); } catch (e) { console.error('[drift] extensions:', e.message); }
     ses.on('extension-loaded', (_, ext) => toast({ type: 'success', title: 'Extension added', description: ext.name }));
