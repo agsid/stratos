@@ -477,7 +477,7 @@
         </div>
         <div class="row" id="psRow">
           <div class="label"><b>Get my classes from PowerSchool</b><small id="psNote">Sign in to PowerSchool and Stratos fills in your class names, teachers and rooms, including next semester's.</small></div>
-          <div style="display:flex;gap:8px;flex:none"><input class="field" id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false" style="width:220px"><button class="btn" id="psGo">Get classes</button></div>
+          <div style="display:flex;gap:8px;flex:none"><select id="psSchool"><option value="wilton">Wilton High School</option><option value="other">Another school…</option></select><input class="field" id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false" style="width:200px" hidden><button class="btn" id="psGo">Get classes</button></div>
         </div>
         <div class="row" id="spacesRow">
           <div class="label"><b>Class spaces</b><small>Each class gets its own workspace for its tabs. When a class starts, Stratos switches to it; after school it goes back.</small></div>
@@ -861,9 +861,9 @@
       });
     }
     // PowerSchool import
-    api.schoolGuess?.().then((h) => { if (h && !$('#psHost').value) $('#psHost').value = h; });
+    $('#psSchool').onchange = () => { $('#psHost').hidden = $('#psSchool').value !== 'other'; if (!$('#psHost').hidden) $('#psHost').focus(); };
     $('#psGo').onclick = async () => {
-      const r = await api.schoolImport($('#psHost').value);
+      const r = await api.schoolImport($('#psSchool').value === 'other' ? $('#psHost').value : $('#psSchool').value);
       if (r?.error === 'host') { $('#psNote').textContent = 'Type your school\'s PowerSchool address first, like yourschool.powerschool.com.'; $('#psHost').focus(); return; }
       $('#psNote').textContent = 'Sign in in the PowerSchool tab. Stratos reads your class list as soon as it shows up.';
     };

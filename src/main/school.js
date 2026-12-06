@@ -349,4 +349,9 @@ function fromCourses(courses, current) {
   return { ...base, classes, plans, imported: { at: new Date().toISOString(), from: 'PowerSchool', courses: courses.length } };
 }
 
-module.exports = { parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };
+// Schools Stratos knows: their PowerSchool site and the page with the class list.
+const PRESETS = {
+  wilton: { name: 'Wilton High School', powerschool: 'wilton.powerschool.com', schedule: '/guardian/myschedule.html' },
+};
+
+module.exports = { PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };

@@ -1395,6 +1395,7 @@ const PS_EXTRACT = `(() => {
 })()`;
 let psImport = null; // { tabId, host, until, notify, triedSchedule, timer }
 function powerSchoolHost(input) {
+  if (school.PRESETS[input]) return school.PRESETS[input].powerschool;
   let h = String(input || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
   if (h && !/^[a-z0-9.-]+$/.test(h)) return null;
   if (h && !h.includes('.')) h = `${h}.powerschool.com`;
@@ -1414,7 +1415,9 @@ function startPowerSchoolImport(input, notifyWc) {
   const host = powerSchoolHost(input);
   if (!host) return { error: 'host' };
   stopPowerSchoolImport();
-  const t = createTab({ url: `https://${host}/public/`, index: nextIndex() });
+  // Straight to the class list; PowerSchool asks you to sign in first and Stratos follows along.
+  const preset = Object.values(school.PRESETS).find((p) => p.powerschool === host);
+  const t = createTab({ url: `https://${host}${preset?.schedule || '/guardian/myschedule.html'}`, index: nextIndex() });
   ensureView(t);
   psImport = { tabId: t.id, host, until: Date.now() + 20 * 60000, notify: notifyWc, triedSchedule: false, timer: setInterval(checkPowerSchool, 3000) };
   toast({ type: 'info', title: 'Sign in to PowerSchool', description: 'Stratos will read your class list once you are in.' });
@@ -1452,7 +1455,7 @@ async function checkPowerSchool() {
   // Signed in (on a /guardian/ page) but no class list here: open My Schedule once.
   if (!imp.triedSchedule && /^\/guardian\//.test(res?.path || '')) {
     imp.triedSchedule = true;
-    wc.loadURL(`https://${imp.host}/guardian/myschedule.html`);
+    wc.loadURL(`https://${imp.host}${Object.values(school.PRESETS).find((p) => p.powerschool === imp.host)?.schedule || '/guardian/myschedule.html'}`);
     setTimeout(() => {
       if (psImport === imp) toast({ type: 'info', title: 'Open your class list', description: 'In PowerSchool, open My Schedule and pick the list view. Stratos reads it from there.' });
     }, 8000);

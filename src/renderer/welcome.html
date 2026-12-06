@@ -118,6 +118,9 @@
     .psrow { display: flex; gap: 8px; margin-top: 10px; }
     .psrow input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--fg); font: inherit; font-size: 13.5px; outline: none; }
     .psrow input:focus { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+    .psrow select { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--fg); font: inherit; font-size: 13.5px; outline: none; }
+    .psrow select option { background: #1b1a22; }
+    .psrow input[hidden] { display: none; }
     .psrow .btn { height: 40px; padding: 0 18px; font-size: 13px; }
     .ps.done { border-color: color-mix(in srgb, #5DCAA5 60%, transparent); }
     .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin-bottom: 16px; }
@@ -165,7 +168,7 @@
         <div class="ps">
           <b>Get my classes from PowerSchool</b>
           <small id="psNote">Sign in when the PowerSchool tab opens. Stratos fills in your classes, teachers and rooms.</small>
-          <div class="psrow"><input id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false"><button class="btn go" id="psGo">Get my classes</button></div>
+          <div class="psrow"><select id="psSchool"><option value="wilton">Wilton High School</option><option value="other">Another school…</option></select><input id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false" hidden><button class="btn go" id="psGo">Get my classes</button></div>
         </div>
         <div class="toggle"><div><b>Class spaces</b><small>Each class gets its own tabs, and Stratos switches when the class starts.</small></div><label class="switch"><input type="checkbox" id="spOn"><span></span></label></div>
         <div class="toggle"><div><b>Focus during class</b><small>Distracting sites pause while a class is on.</small></div><label class="switch"><input type="checkbox" id="fcOn"><span></span></label></div>
@@ -372,9 +375,9 @@
     $('#schOn').onchange = (e) => set('school', e.target.checked);
     $('#spOn').onchange = (e) => set('classSpaces', e.target.checked);
     $('#fcOn').onchange = (e) => set('focusClass', e.target.checked);
-    api.schoolGuess?.().then((h) => { if (h && !$('#psHost').value) $('#psHost').value = h; });
+    $('#psSchool').onchange = () => { $('#psHost').hidden = $('#psSchool').value !== 'other'; if (!$('#psHost').hidden) $('#psHost').focus(); };
     $('#psGo').onclick = async () => {
-      const r = await api.schoolImport($('#psHost').value);
+      const r = await api.schoolImport($('#psSchool').value === 'other' ? $('#psHost').value : $('#psSchool').value);
       if (r?.error === 'host') { $('#psNote').textContent = 'Type your school\'s PowerSchool address first, like yourschool.powerschool.com.'; $('#psHost').focus(); return; }
       $('#psNote').textContent = 'Sign in in the PowerSchool tab. Stratos reads your class list as soon as it shows up, then brings you back here.';
     };

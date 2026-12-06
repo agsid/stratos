@@ -5,8 +5,8 @@ Settings › About, and after it updates itself it tells you what changed.
 
 ## 1.2.0
 
-- School, built in. Setup (or Settings › School) can get your classes from PowerSchool: sign
-  in once and Stratos fills in your class names, teachers and rooms, and switches to next
+- School, built in. Setup (or Settings › School) can get your classes from PowerSchool (Wilton
+  High School is built in; other schools type their PowerSchool address): sign in once and Stratos fills in your class names, teachers and rooms, and switches to next
   semester's classes on its own. Your schedule stays on this computer.
 - Class spaces: each class gets its own workspace for its tabs. When a class starts, Stratos
   switches to it, and after school it goes back.
