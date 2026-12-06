@@ -1,0 +1,82 @@
+{
+  "name": "stratos",
+  "version": "1.1.0",
+  "description": "Stratos: a calm, private browser for kids and students",
+  "main": "src/main/main.js",
+  "scripts": {
+    "build:ui": "esbuild src/renderer/island/island.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outfile=src/renderer/island/island.bundle.js",
+    "prestart": "npm run build:ui",
+    "start": "electron .",
+    "dist:linux": "npm run build:ui && electron-builder --linux AppImage --publish never",
+    "dist:win": "npm run build:ui && electron-builder --win nsis --x64 --publish never",
+    "install:linux": "npm run dist:linux && sh build/install-linux.sh",
+    "release": "npm version patch -m 'Stratos %s' && git push --follow-tags"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@ghostery/adblocker": "^2.20.3",
+    "electron-chrome-extensions": "^4.10.0",
+    "electron-chrome-web-store": "^0.13.0",
+    "electron-updater": "^6.8.11",
+    "tldts": "^7.6.4"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "productName": "Drift",
+  "author": "Sid Ag",
+  "license": "MIT",
+  "build": {
+    "appId": "org.drift.browser",
+    "productName": "Stratos",
+    "files": [
+      "src/**/*",
+      "!src/renderer/island/*.jsx",
+      "!src/renderer/island/island.css",
+      "package.json",
+      "CHANGELOG.md"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Network",
+      "executableName": "stratos",
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "Stratos.AppImage"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "Stratos",
+      "artifactName": "Stratos-Setup.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "agsid",
+        "repo": "stratos",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "desktopName": "stratos.desktop"
+}

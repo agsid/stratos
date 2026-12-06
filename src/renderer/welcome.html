@@ -1,0 +1,345 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Welcome to Stratos</title>
+  <link rel="icon" href="stratos://assets/icon.png">
+  <style>
+    :root { --accent: #8b7cf6; --bg: #141318; --fg: #ecebf2; --muted: rgba(236,235,242,.58); --card: rgba(255,255,255,.05); --line: rgba(255,255,255,.09);
+      --spring: cubic-bezier(.34,1.56,.64,1); --glide: cubic-bezier(.22,1,.36,1); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font: 15px/1.5 "Inter", system-ui, sans-serif; color: var(--fg); overflow: hidden; user-select: none;
+      background:
+        radial-gradient(900px 600px at 15% 0%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 65%),
+        radial-gradient(800px 600px at 100% 100%, color-mix(in srgb, #f472b6 22%, transparent), transparent 65%),
+        var(--bg);
+      display: grid; place-items: center;
+    }
+    .shell { width: min(640px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); position: relative; }
+    .step {
+      position: absolute; inset: 0; display: flex; flex-direction: column; padding: 34px 34px 26px; border-radius: 28px;
+      background: rgba(20,19,26,.72); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+      backdrop-filter: blur(20px); opacity: 0; transform: translateX(40px) scale(.98); pointer-events: none;
+      transition: opacity .35s, transform .55s var(--glide);
+    }
+    .step.on { opacity: 1; transform: none; pointer-events: auto; }
+    .step.past { transform: translateX(-40px) scale(.98); }
+    .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -10px; padding: 0 10px; scrollbar-width: thin; }
+    h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.6px; margin: 0 0 10px; }
+    h2 { font-size: 24px; letter-spacing: -.4px; margin: 0 0 6px; }
+    p.sub { color: var(--muted); margin: 0 0 22px; }
+    .hello { align-items: center; justify-content: center; text-align: center; }
+    .hello .logo { width: 112px; height: 112px; border-radius: 30px; margin-bottom: 22px; animation: float 4s ease-in-out infinite; filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
+    @keyframes float { 50% { transform: translateY(-8px) rotate(-2deg); } }
+    .hello p.sub { max-width: 420px; }
+    .foot { display: flex; align-items: center; gap: 10px; padding-top: 18px; }
+    .dots { display: flex; gap: 6px; margin-right: auto; }
+    .dots i { width: 7px; height: 7px; border-radius: 99px; background: rgba(255,255,255,.18); transition: width .4s var(--spring), background .2s; }
+    .dots i.on { width: 22px; background: var(--accent); }
+    .btn { height: 42px; padding: 0 22px; border-radius: 999px; border: 0; font: 650 14px/1 "Inter", system-ui, sans-serif; color: var(--fg); background: rgba(255,255,255,.08); cursor: pointer; transition: transform .35s var(--spring), background .15s, filter .15s; }
+    .btn:hover { background: rgba(255,255,255,.13); transform: translateY(-1px); }
+    .btn:active { transform: scale(.95); }
+    .btn.go { background: var(--accent); color: #fff; box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent); }
+    .btn.go:hover { filter: brightness(1.08); background: var(--accent); }
+    .btn.big { height: 50px; padding: 0 30px; font-size: 15px; }
+    .link { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; margin-top: 16px; }
+    .link:hover { color: var(--fg); }
+    /* import */
+    .brow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); margin-bottom: 10px; }
+    .brow .blogo { width: 34px; height: 34px; border-radius: 9px; object-fit: contain; flex: none; }
+    .brow .bl { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; background: #555; flex: none; }
+    .brow .who { flex: 1; min-width: 120px; }
+    .brow .who b { display: block; }
+    .brow .who small { color: var(--muted); }
+    .brow .btn { height: 36px; padding: 0 16px; font-size: 13px; }
+    .brow .st { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+    .brow .st:empty { display: none; }
+    .brow .st.ok { color: #4ade80; } .brow .st.bad { color: #f87171; }
+    .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+        .impfx { flex-basis: 100%; position: relative; height: 0; opacity: 0; overflow: hidden; transition: height .45s cubic-bezier(.22,1,.36,1), opacity .3s; }
+    .impfx.on { height: 168px; opacity: 1; }
+    .impfx svg.arc { position: absolute; inset: 0; width: 100%; height: 128px; overflow: visible; }
+    .impfx svg.arc path { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 2; stroke-dasharray: 3 7; animation: arcmove 1s linear infinite; }
+    .impfx.done svg.arc path { animation: none; stroke: rgba(74,222,128,.35); stroke-dasharray: none; transition: stroke .4s; }
+    @keyframes arcmove { to { stroke-dashoffset: -20; } }
+    .impfx .badge { position: absolute; top: 49px; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font: 700 20px/1 var(--font, system-ui); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+    .impfx .badge.src { left: 16px; background: var(--b, #666); }
+    .impfx .badge.logo { background: #fff; padding: 9px; }
+    .impfx .badge.logo.dst { background: #1c1a23; padding: 6px; }
+    .impfx .badge img { width: 100%; height: 100%; object-fit: contain; display: block; -webkit-user-drag: none; }
+    .impfx .badge.dst { right: 16px; background: linear-gradient(140deg, #a78bfa, #f472b6 55%, #fb923c); }
+    .impfx .badge.src.give { animation: give .5s ease-in-out infinite; }
+    @keyframes give { 50% { transform: translateY(-3px) rotate(-3deg); } }
+    .impfx .badge.dst.gulp { animation: gulp .22s ease-out; }
+    @keyframes gulp { 50% { transform: scale(1.12); } }
+    .impfx .badge svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .impfx .badge .ok { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: #22c55e; transform: scale(0); transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+    .impfx.done .badge .ok { transform: scale(1); }
+    .impfx.fail .badge.dst { filter: grayscale(1) brightness(.6); }
+    .impfx .chip { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 8px; display: grid; place-items: center; background: #2a2735; box-shadow: 0 4px 12px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.1); offset-rotate: 0deg; animation: fly var(--d, .95s) cubic-bezier(.45,.05,.35,1) forwards; }
+    .impfx .chip svg { width: 14px; height: 14px; fill: none; stroke: var(--c, #fff); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    @keyframes fly { 0% { offset-distance: 0%; transform: scale(.4); opacity: 0; } 12% { opacity: 1; } 50% { transform: scale(1.15); } 88% { opacity: 1; } 100% { offset-distance: 100%; transform: scale(.3); opacity: 0; } }
+    .impfx .counts { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: center; gap: 22px; font-size: 12.5px; color: var(--muted); }
+    .impfx .counts b { color: var(--fg); font-variant-numeric: tabular-nums; font-size: 15px; margin-right: 5px; }
+    /* look */
+    .lbl { font-weight: 650; margin: 4px 0 10px; display: block; }
+    .lbl small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; }
+    .grads, .sws { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 22px; }
+    .gsw { height: 34px; min-width: 80px; padding: 0 14px; border: 0; border-radius: 999px; color: #fff; font: 600 12.5px/1 "Inter", system-ui, sans-serif; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); text-shadow: 0 1px 2px rgba(0,0,0,.45); transition: transform .3s var(--spring); }
+    .gsw:hover, .sw:hover { transform: scale(1.06); }
+    .gsw.on, .sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+    .sw { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); transition: transform .3s var(--spring); }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+    .lay { border: 0; border-radius: 18px; padding: 12px; background: var(--card); color: var(--fg); font: 600 13px/1 "Inter", system-ui, sans-serif; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); text-align: left; transition: transform .3s var(--spring), box-shadow .15s; }
+    .lay:hover { transform: translateY(-2px); }
+    .lay.on { box-shadow: inset 0 0 0 2px var(--accent); }
+    .mini { height: 74px; border-radius: 10px; background: rgba(0,0,0,.3); margin-bottom: 10px; position: relative; overflow: hidden; }
+    .mini i { position: absolute; border-radius: 5px; background: rgba(255,255,255,.12); }
+    .mini b { position: absolute; border-radius: 6px; background: rgba(255,255,255,.85); }
+    /* buddy */
+    .bud { display: flex; gap: 22px; align-items: center; }
+    .pv { flex: none; width: 120px; height: 120px; border-radius: 30px; background: #0b0a0f; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line); }
+    .pv .body { width: 64px; height: 64px; background: var(--bc, #f3f2f8); display: flex; align-items: center; justify-content: center; gap: 9px; transition: border-radius .5s var(--spring), width .5s var(--spring), height .5s var(--spring), background .3s, clip-path .5s var(--glide); animation: look 5s ease-in-out infinite; }
+    .pv .body i { width: 9px; height: 15px; border-radius: 5px; background: var(--ec, #0b0a0f); animation: blink 4s infinite; }
+    @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
+    @keyframes look { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-4px) rotate(-4deg); } 60% { transform: translateX(4px) rotate(4deg); } }
+    .pv .Ball { border-radius: 50%; } .pv .Cube { border-radius: 18px; } .pv .Pill { width: 78px; height: 50px; border-radius: 30px; }
+    .pv .Hexagon { border-radius: 0; clip-path: polygon(50% 2%, 94% 26%, 94% 74%, 50% 98%, 6% 74%, 6% 26%); }
+    .bud .opts { flex: 1; }
+    .shapes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .pchip { height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: rgba(255,255,255,.07); color: var(--fg); font: 600 12.5px/1 "Inter", system-ui, sans-serif; cursor: pointer; transition: transform .3s var(--spring), background .15s; }
+    .pchip:hover { background: rgba(255,255,255,.12); }
+    .pchip.on { background: var(--accent); color: #fff; }
+    .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin-bottom: 16px; }
+    .switch { position: relative; width: 42px; height: 24px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span { position: absolute; inset: 0; border-radius: 99px; background: rgba(255,255,255,.15); cursor: pointer; transition: background .2s; }
+    .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .35s var(--spring); }
+    .switch input:checked + span { background: var(--accent); }
+    .switch input:checked + span::after { transform: translateX(18px); }
+    /* done */
+    .tips { display: grid; gap: 10px; }
+    .tip { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+    .tip .ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); flex: none; }
+    .tip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .tip div { flex: 1; } .tip small { display: block; color: var(--muted); font-size: 12.5px; }
+    kbd { font: 600 11px/1 "Inter", system-ui, sans-serif; padding: 5px 8px; border-radius: 999px; background: rgba(255,255,255,.09); color: var(--fg); white-space: nowrap; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="step hello on" data-step="0">
+      <img class="logo" src="stratos://assets/icon.png" alt="">
+      <h1>Welcome to Stratos</h1>
+      <p class="sub">A calm, private browser for school and everything else. Ads and trackers are blocked from the very first page. Let's set it up: it takes a minute.</p>
+      <button class="btn go big" data-next>Let's go</button>
+      <button class="link" data-finish>Skip setup</button>
+    </section>
+
+    <section class="step" data-step="1">
+      <h2>Bring your stuff</h2>
+      <p class="sub">History, bookmarks and saved passwords from other browsers on this computer. Passwords go straight into Stratos' password list, locked with your computer's keyring.</p>
+      <div class="scroll" id="imp"></div>
+      <div class="foot"><div class="dots"></div><button class="btn" data-back>Back</button><button class="btn go" data-next>Next</button></div>
+    </section>
+
+    <section class="step" data-step="2">
+      <h2>Make it yours</h2>
+      <p class="sub">You can change all of this later in Settings.</p>
+      <div class="scroll">
+        <span class="lbl">Background</span>
+        <div class="grads" id="grads"></div>
+        <span class="lbl">Accent color</span>
+        <div class="sws" id="accent"></div>
+        <span class="lbl">Tabs</span>
+        <div class="cards">
+          <button class="lay" data-lay="side"><div class="mini"><i style="left:6px;top:6px;bottom:6px;width:26%"></i><b style="left:10px;top:12px;width:18%;height:6px"></b><b style="left:10px;top:24px;width:14%;height:6px;opacity:.5"></b><b style="left:10px;top:36px;width:16%;height:6px;opacity:.5"></b><i style="left:32%;right:6px;top:6px;bottom:6px;background:rgba(255,255,255,.06)"></i></div>In the sidebar</button>
+          <button class="lay" data-lay="top"><div class="mini"><b style="left:8px;top:8px;width:22%;height:8px"></b><i style="left:30%;top:8px;width:20%;height:8px"></i><i style="left:53%;top:8px;width:20%;height:8px"></i><i style="left:6px;right:6px;top:22px;height:9px"></i><i style="left:6px;right:6px;top:36px;bottom:6px;background:rgba(255,255,255,.06)"></i></div>On top</button>
+        </div>
+      </div>
+      <div class="foot"><div class="dots"></div><button class="btn" data-back>Back</button><button class="btn go" data-next>Next</button></div>
+    </section>
+
+    <section class="step" data-step="3">
+      <h2>Meet your buddy</h2>
+      <p class="sub">It sits at the top of the page, watches your cursor and shows the time. Hover it for the date, your next class and a focus timer. Click it to say hi!</p>
+      <div class="scroll">
+        <div class="toggle"><b>Show the buddy</b><label class="switch"><input type="checkbox" id="budOn"><span></span></label></div>
+        <div class="bud">
+          <div class="pv"><div class="body Ball" id="pvBody"><i></i><i></i></div></div>
+          <div class="opts">
+            <span class="lbl">Shape</span>
+            <div class="shapes" id="shapes"></div>
+            <span class="lbl">Color</span>
+            <div class="sws" id="budColor" style="margin:0"></div>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><div class="dots"></div><button class="btn" data-back>Back</button><button class="btn go" data-next>Next</button></div>
+    </section>
+
+    <section class="step" data-step="4">
+      <h2>You're all set</h2>
+      <p class="sub">A few tricks to try:</p>
+      <div class="scroll tips">
+        <div class="tip"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><div>Search or type a site<small>Type a site you've been to, like "youtube", and press Enter to go straight there.</small></div><kbd>Ctrl T</kbd></div>
+        <div class="tip"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg></span><div>Split view<small>Drag a tab onto another and they sit side by side.</small></div><kbd>Drag</kbd></div>
+        <div class="tip"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/></svg></span><div>Tab groups<small>Shift+click tabs, then give the group a name.</small></div><kbd>Shift click</kbd></div>
+        <div class="tip"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg></span><div>Developer mode<small>Phone and tablet sizes, console and screenshots, held by your buddy.</small></div><kbd>Ctrl D</kbd></div>
+      </div>
+      <div class="foot"><div class="dots"></div><button class="btn" data-back>Back</button><button class="btn go" data-finish>Start browsing</button></div>
+    </section>
+  </div>
+  <script>
+    const api = window.stratosWelcome;
+    const $ = (s) => document.querySelector(s);
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const steps = [...document.querySelectorAll('.step')];
+    let at = 0;
+    function show(i) {
+      at = Math.max(0, Math.min(steps.length - 1, i));
+      steps.forEach((s, k) => { s.classList.toggle('on', k === at); s.classList.toggle('past', k < at); });
+      document.querySelectorAll('.dots').forEach((d) => { d.replaceChildren(...steps.slice(1).map((_, k) => el('i', k + 1 === at ? 'on' : ''))); });
+    }
+    document.querySelectorAll('[data-next]').forEach((b) => b.onclick = () => show(at + 1));
+    document.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => show(at - 1));
+    document.querySelectorAll('[data-finish]').forEach((b) => b.onclick = () => api.done());
+    document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && at === 0) show(1); });
+    show(0);
+
+    let I = null;
+    const set = async (k, v) => { if (await api.set(k, v)) { I.settings[k] = v; paint(); } };
+
+    const BRAND = { Brave: '#fb542b', Chrome: '#4285f4', Edge: '#0c8ce9', Firefox: '#ff7139', Zen: '#2b2a33', Vivaldi: '#ef3939', Opera: '#ff1b2d', Chromium: '#4a90d9', Floorp: '#1f6feb', LibreWolf: '#00acff', Arc: '#fb7185' };
+    const FX_ICON = {
+      history: ['#60a5fa', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
+      bookmarks: ['#fcd34d', 'M6 3h12v18l-6-4-6 4z'],
+      passwords: ['#4ade80', 'M8 11V8a4 4 0 1 1 8 0v3M6 11h12v9H6zM12 15v2'],
+    };
+    let APP_ICON = null;
+    function importFx(row, browser, what, logo) {
+      row.querySelector('.impfx')?.remove();
+      const fx = el('div', 'impfx');
+      fx.innerHTML = `<svg class="arc"><path/></svg><div class="badge src" style="--b:${BRAND[browser] || '#555'}"></div><div class="badge dst"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div><div class="counts"></div>`;
+      // the browsers' real logos when they're installed; a letter / the old mark otherwise
+      const srcB = fx.querySelector('.badge.src');
+      if (logo) { const i = new Image(); i.src = logo; i.alt = ''; srcB.classList.add('logo'); srcB.append(i); } else srcB.textContent = browser[0];
+      const dstB = fx.querySelector('.badge.dst');
+      if (APP_ICON) { const i = new Image(); i.src = APP_ICON; i.alt = ''; dstB.classList.add('logo'); dstB.prepend(i); } else dstB.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24"><path d="M5 15c3-6 11-6 14 0M8 11c2-3 6-3 8 0"/></svg>');
+      row.append(fx);
+      requestAnimationFrame(() => fx.classList.add('on'));
+      const kinds = Object.keys(FX_ICON).filter((k) => what[k]);
+      const counts = fx.querySelector('.counts');
+      for (const k of kinds) { const s = el('span'); s.dataset.k = k; s.innerHTML = `<b>0</b>${k}`; counts.append(s); }
+      let path = '';
+      const shape = () => {
+        const w = fx.clientWidth || 600;
+        const x0 = 42; const x1 = w - 42; const y = 75;
+        path = `M ${x0} ${y} C ${w * 0.32} 0, ${w * 0.68} 0, ${x1} ${y}`;
+        fx.querySelector('svg.arc path').setAttribute('d', path);
+      };
+      setTimeout(shape, 30);
+      const src = fx.querySelector('.badge.src');
+      const dst = fx.querySelector('.badge.dst');
+      src.classList.add('give');
+      let i = 0;
+      const timer = setInterval(() => {
+        if (!path) return;
+        const k = kinds[i++ % kinds.length];
+        const c = el('div', 'chip');
+        c.innerHTML = `<svg viewBox="0 0 24 24"><path d="${FX_ICON[k][1]}"/></svg>`;
+        c.style.setProperty('--c', FX_ICON[k][0]);
+        c.style.setProperty('--d', `${0.8 + Math.random() * 0.35}s`);
+        c.style.offsetPath = `path('${path}')`;
+        c.addEventListener('animationend', () => { c.remove(); dst.classList.remove('gulp'); void dst.offsetWidth; dst.classList.add('gulp'); });
+        fx.append(c);
+      }, 110);
+      return {
+        finish(r) {
+          clearInterval(timer);
+          src.classList.remove('give');
+          if (!r?.ok || (r.errors?.length && !r.history && !r.bookmarks && !r.passwords && !r.passwordsUpdated)) { fx.classList.add('fail'); setTimeout(() => fx.classList.remove('on'), 2200); return; }
+          setTimeout(() => fx.classList.add('done'), 500);
+          const to = { history: r.history || 0, bookmarks: r.bookmarks || 0, passwords: (r.passwords || 0) + (r.passwordsUpdated || 0) };
+          const t0 = performance.now();
+          const tick = (now) => {
+            const u = Math.min(1, (now - t0) / 1100);
+            const e = 1 - (1 - u) ** 3;
+            for (const s of counts.children) s.querySelector('b').textContent = Math.round(to[s.dataset.k] * e).toLocaleString();
+            if (u < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        },
+      };
+    }
+
+
+    async function renderImport() {
+      const box = $('#imp');
+      const list = await api.browsers();
+      APP_ICON = await api.appIcon().catch(() => null);
+      box.replaceChildren();
+      if (!list?.length) { box.append(el('div', 'empty', 'No other browsers found on this computer. You can skip this step.')); return; }
+      for (const p of list) {
+        const row = el('div', 'brow');
+        if (p.icon) { const i = new Image(); i.className = 'blogo'; i.src = p.icon; i.alt = ''; row.append(i); }
+        else { const l = el('span', 'bl', p.browser[0]); l.style.background = BRAND[p.browser] || '#555'; row.append(l); }
+        const who = el('div', 'who'); who.append(el('b', '', p.browser), el('small', '', p.profile));
+        const go = el('button', 'btn go', 'Import');
+        const st = el('div', 'st');
+        go.onclick = async () => {
+          const what = { history: true, bookmarks: true, passwords: true };
+          go.disabled = true; go.textContent = 'Importing…'; st.className = 'st'; st.textContent = '';
+          const fx = importFx(row, p.browser, what, p.icon);
+          const t0 = Date.now();
+          let r;
+          try { r = await api.importFrom(p.id, what); } catch (e) { r = { ok: false, error: e.message }; }
+          await new Promise((res) => setTimeout(res, Math.max(0, 1700 - (Date.now() - t0))));
+          fx.finish(r);
+          if (!r?.ok) { go.disabled = false; go.textContent = 'Try again'; st.className = 'st bad'; st.textContent = r?.error || 'Import failed.'; return; }
+          const bits = [];
+          if (r.history) bits.push(`${r.history.toLocaleString()} history`);
+          if (r.bookmarks) bits.push(`${r.bookmarks} bookmarks`);
+          if (r.passwords || r.passwordsUpdated) bits.push(`${(r.passwords || 0) + (r.passwordsUpdated || 0)} passwords`);
+          go.textContent = 'Imported ✓';
+          st.className = `st ${r.errors?.length && !bits.length ? 'bad' : 'ok'}`;
+          st.textContent = [bits.length ? `Brought over ${bits.join(', ')}.` : 'Nothing new to bring over.', ...(r.errors || [])].join(' ');
+        };
+        row.append(who, go, st);
+        box.append(row);
+      }
+    }
+
+    const GRADS = [['off', 'None', 'rgba(255,255,255,.07)'], ['soft', 'Soft', 'linear-gradient(135deg, var(--accent), var(--bg))'], ['aurora', 'Aurora', 'linear-gradient(135deg, #7c3aed, #06b6d4)'], ['sunset', 'Sunset', 'linear-gradient(135deg, #f97316, #db2777)'], ['ocean', 'Ocean', 'linear-gradient(135deg, #2563eb, #14b8a6)'], ['forest', 'Forest', 'linear-gradient(135deg, #16a34a, #0ea5e9)'], ['candy', 'Candy', 'linear-gradient(135deg, #ec4899, #8b5cf6)']];
+    const ACCENTS = ['#8b7cf6', '#f2765a', '#3fb6a8', '#e5b94e', '#5aa0f2', '#e06bb3', '#7bc96f', '#ef4444'];
+    const BUDDY_COLORS = ['#f3f2f8', '#fcd34d', '#fdba74', '#f9a8d4', '#c4b5fd', '#7dd3fc', '#86efac', '#3b3946'];
+    const SHAPES = ['Ball', 'Cube', 'Pill', 'Hexagon'];
+    function sws(box, colors, cur, pick) {
+      box.replaceChildren(...colors.map((c) => { const b = el('button', `sw${c === (cur || '').toLowerCase() ? ' on' : ''}`); b.style.setProperty('--c', c); b.title = c; b.onclick = () => pick(c); return b; }));
+    }
+    function paint() {
+      const s = I.settings;
+      const ws = I.workspaces.find((w) => w.id === I.activeWs) || I.workspaces[0];
+      document.documentElement.style.setProperty('--accent', ws.color);
+      $('#grads').replaceChildren(...GRADS.map(([k, label, bg]) => { const b = el('button', `gsw${(s.bgGradient || 'soft') === k ? ' on' : ''}`, label); b.style.background = bg; b.onclick = () => set('bgGradient', k); return b; }));
+      sws($('#accent'), ACCENTS, ws.color, async (c) => { I = await api.ws({ action: 'update', id: ws.id, color: c }); paint(); });
+      document.querySelectorAll('[data-lay]').forEach((b) => { b.classList.toggle('on', (s.tabsLayout || 'side') === b.dataset.lay); b.onclick = () => set('tabsLayout', b.dataset.lay); });
+      $('#budOn').checked = !!s.islandBuddy;
+      $('#shapes').replaceChildren(...SHAPES.map((k) => { const b = el('button', `pchip${s.buddyShape === k ? ' on' : ''}`, k); b.onclick = () => set('buddyShape', k); return b; }));
+      sws($('#budColor'), BUDDY_COLORS, s.buddyColor, (c) => set('buddyColor', c));
+      const body = $('#pvBody');
+      body.className = `body ${s.buddyShape || 'Ball'}`;
+      body.style.setProperty('--bc', s.buddyColor || '#f3f2f8');
+      const n = parseInt((s.buddyColor || '#f3f2f8').slice(1), 16);
+      const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      body.style.setProperty('--ec', lum > 0.55 ? '#0b0a0f' : '#ffffff');
+      $('.pv').style.opacity = s.islandBuddy ? 1 : 0.35;
+    }
+    $('#budOn').onchange = (e) => set('islandBuddy', e.target.checked);
+    (async () => { I = await api.get(); paint(); renderImport(); })();
+  </script>
+</body>
+</html>

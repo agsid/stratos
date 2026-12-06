@@ -1,0 +1,292 @@
+:root {
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --drift: linear-gradient(90deg, #a78bfa, #f472b6 55%, #fb923c);
+  --ink: #f3f2f8;
+  --dim: rgba(243, 242, 248, .5);
+}
+* { box-sizing: border-box; }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.fill { fill: currentColor; stroke: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+
+/* ---- the island: one black shape; its size comes from the state (inline style) ---- */
+.island {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  overflow: hidden; background: #0b0a0f; color: var(--ink);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 5px 12px -4px rgba(0, 0, 0, .55);
+  transition: width .6s var(--spring), height .6s var(--spring), border-radius .6s var(--spring), opacity .3s, transform .5s var(--spring);
+}
+.island.none { opacity: 0; transform: translateX(-50%) scale(.6); pointer-events: none; }
+.island.pill, .island.buddy { cursor: pointer; }
+.island.dev { box-shadow: 0 0 0 1px rgba(255, 138, 26, .35), 0 5px 12px -4px #0000008c; }
+
+/* content layers cross-fade (with a little blur) while the shape morphs */
+.layer {
+  position: absolute; left: 0; top: 0; opacity: 0; transform: scale(.92); filter: blur(5px); pointer-events: none;
+  transition: opacity .22s, transform .5s var(--spring), filter .3s;
+}
+.island.pill .mini, .island.open .full, .island.note .note, .island.school .school-l,
+.island.buddy .buddy-l, .island.talk .buddy-l, .island.home .home-l, .island.dev .dev-l {
+  opacity: 1; transform: none; filter: none; pointer-events: auto; transition-delay: .08s;
+}
+
+/* ---- media pill ---- */
+.mini { width: 200px; height: 36px; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 7px; }
+.mt { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(243, 242, 248, .9); }
+
+.art { flex: none; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #1d1b25; }
+.art img { width: 100%; height: 100%; object-fit: cover; }
+.art.fav img { width: 62%; height: 62%; object-fit: contain; }
+.art svg { width: 13px; height: 13px; color: #f472b6; }
+.art.big { width: 48px; height: 48px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); background: linear-gradient(140deg, #2a2335, #191720); }
+.art.big svg { width: 22px; height: 22px; }
+
+.full { width: 360px; height: 140px; padding: 14px 14px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.meta b { font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta span { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.go:hover b { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .3); text-underline-offset: 2px; }
+.snap {
+  flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .07); color: var(--ink);
+  transition: transform .4s var(--spring), background .15s;
+}
+.snap:hover { background: rgba(255, 255, 255, .14); transform: scale(1.08); }
+.snap:active { transform: scale(.88); transition-duration: .08s; }
+.snap svg { width: 17px; height: 17px; }
+
+/* equalizer, in Stratos' logo colors */
+.eq { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--drift); background-size: 400% 100%; transform-origin: bottom; animation: eq 1s ease-in-out infinite; }
+.eq i:nth-child(1) { animation-delay: -.2s; background-position: 0 0; }
+.eq i:nth-child(2) { animation-delay: -.55s; background-position: 33% 0; }
+.eq i:nth-child(3) { animation-delay: -.35s; background-position: 66% 0; }
+.eq i:nth-child(4) { animation-delay: -.8s; background-position: 100% 0; }
+@keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.eq.paused i { animation: none; transform: scaleY(.25); opacity: .5; }
+
+.bar { display: flex; align-items: center; gap: 8px; font: 500 10px/1 ui-monospace, "JetBrains Mono", monospace; color: rgba(243, 242, 248, .45); }
+.track { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 2px; background: var(--drift); transition: width 1s linear; }
+
+.ctl { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: auto; }
+.ctl button {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: rgba(243, 242, 248, .7);
+  transition: transform .4s var(--spring), background .15s, color .15s;
+}
+.ctl button svg { width: 16px; height: 16px; }
+.ctl button:hover { background: rgba(255, 255, 255, .08); color: #fff; transform: scale(1.1); }
+.ctl button:active { transform: scale(.85); transition-duration: .08s; }
+.ctl .pp { width: 38px; height: 38px; background: var(--ink); color: #0b0a0f; }
+.ctl .pp:hover { background: #fff; color: #0b0a0f; }
+.ctl .pp svg { width: 18px; height: 18px; }
+
+/* ---- toasts ---- */
+.note { width: 340px; }
+.note-in { padding: 10px 10px 10px 10px; display: flex; flex-direction: column; gap: 9px; animation: notein .45s var(--spring); }
+@keyframes notein { from { opacity: 0; transform: translateY(-6px); } }
+.nhead { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.badge { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; }
+.badge svg { width: 15px; height: 15px; stroke-width: 2.4; }
+.badge.success { background: rgba(74, 222, 128, .15); color: #4ade80; }
+.badge.error { background: rgba(248, 113, 113, .16); color: #f87171; }
+.badge.warning { background: rgba(251, 191, 36, .16); color: #fbbf24; }
+.badge.info { background: rgba(96, 165, 250, .16); color: #60a5fa; }
+.badge.clip { background: linear-gradient(140deg, rgba(167, 139, 250, .28), rgba(244, 114, 182, .22)); color: #e9d5ff; }
+.ntext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ntext { padding: 1px 0; }
+/* wrap rather than cut off: the shape grows to fit (up to a few lines) */
+.ntext b, .ntext span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ntext b { font-size: 13px; line-height: 1.3; font-weight: 650; -webkit-line-clamp: 2; }
+.ntext span { font-size: 11.5px; line-height: 1.4; color: var(--dim); -webkit-line-clamp: 4; }
+.nbtn {
+  flex: none; height: 28px; padding: 0 13px; border-radius: 14px; background: var(--ink); color: #0b0a0f;
+  font-size: 12px; font-weight: 650; transition: transform .4s var(--spring), background .15s;
+}
+.nbtn:hover { background: #fff; transform: scale(1.05); }
+.nbtn:active { transform: scale(.9); transition-duration: .08s; }
+
+.clip-text {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+  padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, .06);
+  font: 11.5px/1.45 ui-monospace, "JetBrains Mono", monospace; color: rgba(255, 255, 255, .78);
+}
+.clip-shot { display: flex; flex-direction: column; gap: 6px; }
+.clip-shot img { display: block; width: 100%; max-height: 120px; object-fit: cover; object-position: top; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1); }
+.clip-shot span { font: 500 10.5px/1 ui-monospace, "JetBrains Mono", monospace; color: var(--dim); padding-left: 2px; }
+
+/* ---- class countdown ---- */
+.school-l { width: 200px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 7px; }
+.sdot { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 var(--font, system-ui); color: #0b0a0f; }
+.sleft { flex: none; font: 600 11.5px/1 ui-monospace, "JetBrains Mono", monospace; color: rgba(243, 242, 248, .75); }
+.sbar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--drift); border-radius: 2px; transition: width 1s linear; }
+.badge.lock { background: rgba(250, 204, 21, .15); color: #facc15; }
+
+/* ══ Eye tracker ═══════════════════════════════════════════
+   See EyeTracker.jsx (from Bencho, MIT). The tokens it reads are
+   defined here on its root, from the island's own colors: a light
+   ball with dark eyes on the black island. */
+.eyt {
+  --fill-slab: var(--buddy-body, var(--ink));
+  --fill-on: var(--buddy-eye, #0b0a0f);
+  --bg: #0b0a0f;
+  --card: #1d1b25;
+  --font-ui: "Inter", system-ui, sans-serif;
+  width: 200px;
+  height: 200px;
+  display: grid;
+  place-items: center;}
+
+.eyt-ball {
+  width: var(--eyt-size, 100px);
+  height: var(--eyt-size, 100px);
+  overflow: visible;}
+
+/* the ball is the Fill's own slab and the eyes its ink: white
+   with dark eyes on a light fill, near-black with light eyes on
+   a dark one */
+.eyt-body { fill: var(--fill-slab, #ffffff); }
+
+.eyt-eye { fill: var(--fill-on, #0b0b0d); }
+
+/* a press on the toy opens a chat bubble off its lower right: the
+   pet's bubble, its square corner pointing back at the face */
+.eyt { position: relative; }
+
+/* a press gives a little under the finger and springs back out */
+.eyt-ball[data-poke] {
+  cursor: pointer;
+  transform-origin: center;
+  transition: scale 420ms cubic-bezier(0.24, 1.34, 0.38, 1);
+  -webkit-tap-highlight-color: transparent;}
+
+.eyt-ball[data-poke]:active { scale: 0.96; transition-duration: 160ms; transition-timing-function: ease; }
+
+.eyt-say {
+  position: absolute;
+  left: calc(50% + var(--eyt-size, 100px) * 0.36);
+  top: calc(50% + var(--eyt-size, 100px) * 0.3);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 6px 14px 14px 14px;
+  background: var(--tint, #3b5bff);
+  box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.1);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  transform-origin: top left;
+  opacity: 0;
+  scale: 0.85;
+  pointer-events: none;
+  transition: opacity 160ms ease, scale 220ms cubic-bezier(0.24, 1.34, 0.38, 1), background-color 220ms ease;
+  letter-spacing: 0em;}
+
+.eyt-say[data-on] { opacity: 1; scale: 1; }
+
+.eyt-caret {
+  width: 1.5px;
+  height: 13px;
+  border-radius: 1px;
+  background: var(--fill-slab, var(--card));
+  animation: pet-caret 1s steps(1) infinite;}
+
+@keyframes pet-caret {
+  50% { opacity: 0; }}
+
+/* ---- the buddy pill: the ball, sized to the pill, and the time ---- */
+.buddy-l { width: 250px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 6px; }
+.buddy-l .eyt { width: 26px; height: 26px; flex: none; }
+/* in the pill the bubble sits beside the ball (the pill widens for it), not under it */
+.buddy-l .eyt-say {
+  left: calc(100% + 6px); top: 50%; translate: 0 -50%;
+  min-height: 24px; padding: 0 11px; font-size: 12px; border-radius: 6px 12px 12px 6px; transform-origin: left center;
+}
+.buddy-l .eyt-caret { height: 11px; background: #fff; }
+.bt { display: flex; align-items: center; gap: 5px; font: 650 13px/1 var(--font-ui, system-ui); font-variant-numeric: tabular-nums; color: rgba(243, 242, 248, .92); white-space: nowrap; }
+.bt.timer { color: #fcd34d; }
+.bt svg { width: 14px; height: 14px; }
+.island.home .buddy-l { opacity: 0; }
+
+/* ---- the home card ---- */
+.home-l { width: 340px; }
+.home-in { padding: 14px 14px 14px 14px; display: flex; flex-direction: column; gap: 11px; }
+.hrow { display: flex; align-items: center; gap: 12px; }
+.hrow .eyt { width: 44px; height: 44px; flex: none; }
+.hrow .eyt-say { display: none; }
+.hhead { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hhead b { font-size: 15px; font-weight: 700; background: var(--drift); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hhead span { font-size: 12px; color: var(--dim); }
+.hline { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .06); font-size: 12px; line-height: 1.35; color: rgba(243, 242, 248, .85); }
+.hdot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.hfocus { display: flex; align-items: center; gap: 6px; }
+.hlabel { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: rgba(243, 242, 248, .8); }
+.hlabel svg { width: 15px; height: 15px; color: #fcd34d; }
+.hcount { font: 700 13px/1 ui-monospace, "JetBrains Mono", monospace; color: #fcd34d; margin-right: 4px; }
+.chip {
+  height: 28px; padding: 0 11px; border-radius: 14px; background: rgba(255, 255, 255, .08); font-size: 12px; font-weight: 600;
+  transition: transform .4s var(--spring), background .15s;
+}
+.chip:hover { background: rgba(255, 255, 255, .16); transform: scale(1.06); }
+.chip:active { transform: scale(.9); transition-duration: .08s; }
+.chip.on { background: rgba(252, 211, 77, .18); color: #fcd34d; }
+.hfoot { font-size: 11px; color: var(--dim); padding-left: 2px; }
+
+/* ---- the glow: a soft gradient under the shape (the shape itself stays black). Its blur
+   fades to nothing well inside the view's margin, so there's no hard edge. ---- */
+.glow {
+  position: absolute; top: 14px; left: 50%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .4));
+  filter: blur(7px); opacity: .7;
+  transform: translateX(-50%);
+  transition: width .6s var(--spring), height .6s var(--spring), border-radius .6s var(--spring), opacity .4s;
+}
+.glow.none, .glow.off { opacity: 0; }
+
+/* focus timer: the border is a countdown. Yellow = the share of the timer that's left. */
+@property --p { syntax: '<number>'; inherits: false; initial-value: 1; }
+.tring {
+  position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: inherit; padding: 2px;
+  background: conic-gradient(from 0deg, rgba(255,255,255,.07) 0 calc((1 - var(--p)) * 360deg), #facc15 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  transition: --p 1s linear;
+  filter: drop-shadow(0 0 3px rgba(250,204,21,.45));
+}
+
+/* ---- developer mode: the buddy holds the tools ---- */
+.dev-l { height: 40px; display: flex; align-items: center; gap: 3px; padding: 0 6px 0 7px; }
+.dface { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; margin-right: 3px;
+  box-shadow: 0 0 0 1.5px #ff8a1a, 0 0 10px rgba(255, 138, 26, .45); }
+.dface .eyt { width: 22px; height: 22px; flex: none; }
+.dface .eyt-say { display: none; }
+.dseg { position: relative; display: flex; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, .06); flex: none; }
+.dhl { position: absolute; left: 2px; top: 2px; width: 28px; height: 28px; border-radius: 999px;
+  background: linear-gradient(160deg, #ffb03a, #ff7a00 60%, #ff5a1f); box-shadow: 0 2px 10px rgba(255, 122, 0, .45);
+  transition: transform .5s var(--spring); }
+.dbtn { position: relative; z-index: 1; flex: none; width: 28px; height: 28px; margin: 0 1px; border-radius: 999px; display: grid; place-items: center;
+  color: rgba(243, 242, 248, .6); transition: transform .4s var(--spring), color .15s, background .15s; }
+.dbtn svg { width: 15px; height: 15px; }
+.dbtn:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .08); transform: scale(1.08); }
+.dseg .dbtn:hover:not(:disabled) { background: none; }
+.dbtn:active:not(:disabled) { transform: scale(.85); transition-duration: .08s; }
+.dbtn:disabled { opacity: .25; cursor: default; }
+.dbtn.on { color: #fff; }
+.dbtn.on:not(.dseg *) { color: #ffb35c; background: rgba(255, 138, 26, .16); }
+.dsize { flex: none; min-width: 58px; font: 600 10px/1 ui-monospace, "JetBrains Mono", monospace; color: #ffb35c; text-align: center; transition: opacity .2s; }
+.dsize.empty { opacity: 0; min-width: 4px; }
+.dsep { flex: none; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .16); margin: 0 3px; }
+.dclose { margin-left: auto; }
+.dclose:hover:not(:disabled) { background: rgba(255, 80, 80, .16); color: #ff8a80; }
+
+/* ---- moods ---- */
+.hop .eyt { animation: hop .9s var(--spring) 2; }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px) scale(1.06, .96); } 55% { transform: translateY(0) scale(.96, 1.04); } }
+.zz { display: inline-block; font-style: normal; font-size: 9px; margin-left: 3px; color: var(--dim); animation: zz 2.4s ease-in-out infinite; }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 2px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -6px); } }

@@ -1,0 +1,1072 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Settings</title>
+  <link rel="icon" href="stratos://assets/gear.svg">
+  <style>
+    :root { --accent: #8b7cf6; --bg: #141318; --fg: #ecebf2; --muted: rgba(236,235,242,.55); --card: rgba(255,255,255,.045); --line: rgba(255,255,255,.08); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font: 14px/1.45 "Inter", system-ui, sans-serif; color: var(--fg);
+      background: radial-gradient(900px 500px at 80% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--bg);
+      display: flex; overflow: hidden;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    nav { width: 230px; flex: none; padding: 36px 14px; border-right: 1px solid var(--line); }
+    nav h1 { font-size: 20px; font-weight: 650; margin: 0 10px 16px; letter-spacing: -.3px; }
+    .nsearch { position: relative; margin: 0 2px 14px; }
+    .nsearch .ni { position: absolute; left: 10px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+    .nsearch input {
+      width: 100%; height: 38px; padding: 0 34px 0 36px; border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(255,255,255,.06); color: var(--fg); font: inherit; font-size: 13.5px; outline: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.05); transition: border-color .15s, box-shadow .2s, background .15s;
+    }
+    .nsearch input:hover { background: rgba(255,255,255,.08); }
+    .nsearch input:focus { background: rgba(0,0,0,.3); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+    .nsearch .ni { left: 13px; }
+    /* the clear button: a soft round x instead of the stock blue one */
+    .nsearch input::-webkit-search-cancel-button {
+      -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
+      background: rgba(255,255,255,.14) center / 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ecebf2' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+    }
+    .nsearch input::-webkit-search-cancel-button:hover { background-color: rgba(255,255,255,.24); }
+    /* keyboard hint while empty */
+    .nsearch kbd { position: absolute; right: 10px; top: 50%; translate: 0 -50%; font: 600 10.5px/1 var(--font, system-ui); color: var(--muted); padding: 4px 7px; border-radius: 999px; background: rgba(255,255,255,.07); pointer-events: none; transition: opacity .15s; }
+    .nsearch:focus-within kbd, .nsearch:has(input:not(:placeholder-shown)) kbd { opacity: 0; }
+    .nsearch input:focus { border-color: color-mix(in srgb, var(--accent, #8b7cf6) 70%, transparent); }
+    .sfhide { display: none !important; }
+    .no-results { color: var(--muted); padding: 40px 0; text-align: center; }
+    mark.hit { background: color-mix(in srgb, var(--accent, #8b7cf6) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+    nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--muted); text-decoration: none; margin-bottom: 2px; }
+    nav a:hover { background: var(--card); color: var(--fg); }
+    nav a.on { background: rgba(255,255,255,.1); color: var(--fg); }
+    .ni { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .news-head { display: flex; align-items: center; gap: 8px; }
+    .news-head .ni { color: var(--accent); }
+    main { flex: 1; overflow-y: auto; padding: 36px 48px 80px; scroll-behavior: smooth; }
+    /* narrow windows (tiled, split view): the nav shrinks to its icons */
+    @media (max-width: 760px) {
+      nav { width: 64px; padding: 28px 10px; }
+      nav h1 { display: none; }
+      nav a { justify-content: center; padding: 9px 0; font-size: 0; gap: 0; }
+      nav a .ni { width: 20px; height: 20px; }
+      main { padding: 28px 20px 80px; }
+      /* search: just the magnifier; it opens out over the page while you type */
+      nav { position: relative; z-index: 3; }
+      .nsearch { display: block; margin: 0 0 14px; width: 44px; transition: width .25s cubic-bezier(.22,1,.36,1); }
+      .nsearch input { padding-left: 34px; color: transparent; }
+      .nsearch kbd { display: none; }
+      .nsearch .ni { left: 14px; }
+      .nsearch input::placeholder { color: transparent; }
+      .nsearch:focus-within, .nsearch:has(input:not(:placeholder-shown)) { width: 240px; }
+      .nsearch:focus-within input, .nsearch:has(input:not(:placeholder-shown)) input { color: inherit; background: var(--bg, #141318); }
+      .nsearch:focus-within input::placeholder { color: var(--muted); }
+    }
+    .wrap { max-width: 720px; }
+    section { margin-bottom: 40px; scroll-margin-top: 30px; }
+    h2 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -.3px; }
+    .sub { color: var(--muted); margin: 0 0 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 18px; min-height: 58px; }
+    .row + .row { border-top: 1px solid var(--line); }
+    .row .label b { display: block; font-weight: 550; }
+    .row .label small { color: var(--muted); font-size: 12.5px; }
+    .row.col { flex-direction: column; align-items: stretch; gap: 12px; }
+
+    /* toggle */
+    .switch { position: relative; width: 40px; height: 22px; flex: none; }
+    .switch input { display: none; }
+    .switch span { position: absolute; inset: 0; border-radius: 22px; background: rgba(255,255,255,.18); transition: background .15s; cursor: pointer; }
+    .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .switch input:checked + span { background: var(--accent); }
+    .switch input:checked + span::after { transform: translateX(18px); }
+
+    /* segmented */
+    .seg { display: inline-flex; background: rgba(0,0,0,.3); border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
+    .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
+    .seg button.on { background: rgba(255,255,255,.14); color: var(--fg); }
+
+    /* slider */
+    .slider { display: flex; align-items: center; gap: 12px; flex: none; }
+    .slider output { width: 44px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+    input[type=range] { width: 200px; accent-color: var(--accent); }
+
+    select { background: rgba(0,0,0,.3); color: var(--fg); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 13px; outline: 0; }
+    select option { background: #222; }
+    .btn { border: 1px solid var(--line); background: rgba(255,255,255,.07); padding: 7px 14px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
+    .btn:hover { background: rgba(255,255,255,.12); }
+    .btn.danger { color: #ff8a80; }
+    .btn.accent { background: var(--accent); border-color: transparent; color: #fff; }
+
+    /* swatches */
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .grads { display: flex; flex-wrap: wrap; gap: 8px; }
+    .gsw { height: 32px; min-width: 76px; padding: 0 12px; border: 0; border-radius: 999px; color: #fff; font: 600 12px/1 "Inter", system-ui, sans-serif; cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); text-shadow: 0 1px 2px rgba(0,0,0,.45); transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .15s; }
+    .gsw:hover { transform: translateY(-1px) scale(1.04); }
+    .gsw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+    .sw { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); position: relative; padding: 0; }
+    .sw:hover { transform: scale(1.08); }
+    .sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+    .sw.custom { background: conic-gradient(#f66, #fc4, #6d6, #4cf, #86f, #f6c, #f66); overflow: hidden; display: inline-block; cursor: pointer; }
+    .sw.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+
+    /* layout preview */
+    .preview { display: flex; gap: 6px; height: 120px; padding: 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); transition: all .2s; }
+    .preview.right { flex-direction: row-reverse; }
+    .pv-side { display: flex; flex-direction: column; gap: 5px; padding: 4px; transition: width .2s; }
+    .pv-side i { display: block; height: 10px; border-radius: 4px; background: rgba(255,255,255,.12); }
+    .pv-side i.a { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+    .pv-page { flex: 1; background: #e9e8ee; transition: all .2s; }
+
+    /* workspaces */
+    .ws { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+    .ws + .ws { border-top: 1px solid var(--line); }
+    .ws .ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--fg); font-size: 18px; text-align: center; padding: 0; outline: 0; cursor: text; }
+    .ws .ico:focus { border-color: var(--c); }
+    .ws input[type=text] { flex: 1; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; color: var(--fg); font: inherit; outline: 0; }
+    .ws input[type=text]:hover { border-color: var(--line); }
+    .ws input[type=text]:focus { border-color: var(--accent); background: rgba(0,0,0,.25); }
+    .ws .sw { width: 22px; height: 22px; }
+    .ws .tag { font-size: 11px; color: var(--muted); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 20px; background: rgba(255,255,255,.07); font-size: 12.5px; }
+    .chip button { border: 0; background: none; color: var(--muted); padding: 0 4px; }
+    .empty { color: var(--muted); font-size: 13px; }
+    .field { background: rgba(0,0,0,.3); color: var(--fg); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 13px; outline: 0; }
+    .field:focus { border-color: var(--accent); }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+    .cls { display: flex; align-items: center; gap: 8px; }
+    .cls .field { flex: 1; min-width: 0; }
+    .cls input[type=color] { width: 26px; height: 26px; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
+    .off { display: flex; align-items: center; gap: 8px; }
+    .off .field[type=text] { flex: 1; }
+    .pw { display: flex; align-items: center; gap: 10px; padding: 9px 18px; }
+    .pw + .pw { border-top: 1px solid var(--line); }
+    .pw img { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+    .pw .who { flex: 1; min-width: 0; }
+    .pw .who b { display: block; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pw .who small { color: var(--muted); font-size: 12.5px; font-family: ui-monospace, monospace; }
+    .pw .btn { padding: 5px 10px; font-size: 12px; }
+    .imp { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .imp label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+    .note-line { font-size: 12.5px; color: var(--muted); }
+    [hidden] { display: none !important; }
+    .news { padding: 16px 18px; margin-bottom: 12px; background: linear-gradient(135deg, rgba(167,139,250,.14), rgba(244,114,182,.08)), var(--card); }
+    .news-head { font-weight: 650; margin-bottom: 8px; }
+    .news ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.45; color: var(--text, inherit); }
+    .news-all { display: inline-block; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+    .row .label { flex: 1; min-width: 0; }
+    .row select { flex: none; max-width: 300px; }
+    /* import rows wrap in a narrow window instead of pushing the button off screen */
+    #impList .row { flex-wrap: wrap; row-gap: 10px; }
+    #impList .row .label { min-width: 150px; }
+    .imp { flex-wrap: wrap; flex: 0 1 auto; justify-content: flex-end; row-gap: 8px; }
+    #impList .blogo { width: 28px; height: 28px; flex: none; object-fit: contain; border-radius: 7px; }
+    .imp-status { flex-basis: 100%; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+    .imp-status.ok { color: #4ade80; }
+    .imp-status.bad { color: #f87171; }
+    .imp-status:empty { display: none; }
+    /* import animation: little history/bookmark chips fly from the other browser into Stratos */
+    .impfx { flex-basis: 100%; position: relative; height: 0; opacity: 0; overflow: hidden; transition: height .45s cubic-bezier(.22,1,.36,1), opacity .3s; }
+    .impfx.on { height: 168px; opacity: 1; }
+    .impfx svg.arc { position: absolute; inset: 0; width: 100%; height: 128px; overflow: visible; }
+    .impfx svg.arc path { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 2; stroke-dasharray: 3 7; animation: arcmove 1s linear infinite; }
+    .impfx.done svg.arc path { animation: none; stroke: rgba(74,222,128,.35); stroke-dasharray: none; transition: stroke .4s; }
+    @keyframes arcmove { to { stroke-dashoffset: -20; } }
+    .impfx .badge { position: absolute; top: 49px; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font: 700 20px/1 var(--font, system-ui); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+    .impfx .badge.src { left: 16px; background: var(--b, #666); }
+    .impfx .badge.logo { background: #fff; padding: 9px; }
+    .impfx .badge.logo.dst { background: #1c1a23; padding: 6px; }
+    .impfx .badge img { width: 100%; height: 100%; object-fit: contain; display: block; -webkit-user-drag: none; }
+    .impfx .badge.dst { right: 16px; background: linear-gradient(140deg, #a78bfa, #f472b6 55%, #fb923c); }
+    .impfx .badge.src.give { animation: give .5s ease-in-out infinite; }
+    @keyframes give { 50% { transform: translateY(-3px) rotate(-3deg); } }
+    .impfx .badge.dst.gulp { animation: gulp .22s ease-out; }
+    @keyframes gulp { 50% { transform: scale(1.12); } }
+    .impfx .badge svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .impfx .badge .ok { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: #22c55e; transform: scale(0); transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+    .impfx.done .badge .ok { transform: scale(1); }
+    .impfx.fail .badge.dst { filter: grayscale(1) brightness(.6); }
+    .impfx .chip { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 8px; display: grid; place-items: center; background: #2a2735; box-shadow: 0 4px 12px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.1); offset-rotate: 0deg; animation: fly var(--d, .95s) cubic-bezier(.45,.05,.35,1) forwards; }
+    .impfx .chip svg { width: 14px; height: 14px; fill: none; stroke: var(--c, #fff); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    @keyframes fly { 0% { offset-distance: 0%; transform: scale(.4); opacity: 0; } 12% { opacity: 1; } 50% { transform: scale(1.15); } 88% { opacity: 1; } 100% { offset-distance: 100%; transform: scale(.3); opacity: 0; } }
+    .impfx .counts { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: center; gap: 22px; font-size: 12.5px; color: var(--muted); }
+    .impfx .counts b { color: var(--fg); font-variant-numeric: tabular-nums; font-size: 15px; margin-right: 5px; }
+    kbd { font: 12px ui-monospace, monospace; background: rgba(255,255,255,.09); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 2px 7px; }
+    .keys { display: grid; grid-template-columns: 1fr auto; gap: 0; }
+    .keys div { padding: 10px 18px; border-top: 1px solid var(--line); }
+    .keys div:nth-child(-n+2) { border-top: 0; }
+    .keys div:nth-child(even) { text-align: right; }
+    .stat { font-size: 28px; font-weight: 650; color: #f6a35b; font-variant-numeric: tabular-nums; }
+    .note { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <h1>Settings</h1>
+    <label class="nsearch"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><input id="setSearch" type="search" placeholder="Search settings" spellcheck="false" autocomplete="off"><kbd>Ctrl F</kbd></label>
+    <a href="#look" class="on"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3-3.5 3H16a2 2 0 0 0-1.4 3.4A2 2 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01"/></svg>Look &amp; Feel</a>
+    <a href="#sidebar"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18"/></svg>Sidebar</a>
+    <a href="#tabs"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM3 9h18M9 4v5"/></svg>Tabs</a>
+    <a href="#workspaces"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Workspaces</a>
+    <a href="#extensions"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a2 2 0 1 0-4 0v2H6a1 1 0 0 0-1 1v4h2a2 2 0 1 1 0 4H5v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-4z"/></svg>Extensions</a>
+    <a href="#performance"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Performance</a>
+    <a href="#privacy"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Privacy &amp; Shields</a>
+    <a href="#search"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg>Search</a>
+    <a href="#buddy"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg>Buddy</a>
+    <a href="#school"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>School</a>
+    <a href="#passwords"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM13 11l-8.5 8.5M7.5 16.5l2 2M5 19l2 2"/></svg>Passwords</a>
+    <a href="#import"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Import data</a>
+    <a href="#keys"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>Shortcuts</a>
+    <a href="#about"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01"/></svg>About</a>
+  </nav>
+
+  <main><div class="wrap">
+    <p class="no-results" id="noResults" hidden>No settings match that.</p>
+    <section id="look">
+      <h2>Look &amp; Feel</h2>
+      <p class="sub">Colors, dark mode and how the page sits in the window.</p>
+      <div class="card">
+        <div class="row col">
+          <div class="label"><b>Layout preview</b></div>
+          <div class="preview" id="preview">
+            <div class="pv-side" id="pvSide"><i class="a"></i><i></i><i></i><i></i></div>
+            <div class="pv-page" id="pvPage"></div>
+          </div>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Accent color</b><small>For the current workspace. Each workspace can have its own.</small></div>
+          <div class="swatches" id="accent"></div>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Gradient</b><small>A soft glow of color behind the sidebar and around pages, like Zen. Soft follows each workspace's color.</small></div>
+          <div class="grads" id="grads"></div>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Background</b><small>The color behind the sidebar and around pages.</small></div>
+          <div class="swatches" id="bg"></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Content margin</b><small>Space between the page and the window edge.</small></div>
+          <div class="slider"><input type="range" min="0" max="24" data-key="gap"><output></output></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Corner rounding</b><small>How round the page's corners are.</small></div>
+          <div class="slider"><input type="range" min="0" max="24" data-key="radius"><output></output></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Dark mode for websites</b><small>Sites that have a dark theme use it.</small></div>
+          <label class="switch"><input type="checkbox" data-key="darkMode"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Force dark on every site</b><small id="forceNote">Darkens sites that have no dark theme. Needs a restart.</small></div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <button class="btn" id="restart" hidden>Restart now</button>
+            <label class="switch"><input type="checkbox" data-key="forceDark"><span></span></label>
+          </div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Media pill</b><small>A pill at the top of the page while something plays, with play/pause on hover. Toasts still show there when it's off.</small></div>
+          <label class="switch"><input type="checkbox" data-key="islandMedia"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="buddy">
+      <h2>Buddy</h2>
+      <p class="sub">The little friend at the top of the page. Make it yours: changes show up right away.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Show the buddy</b><small>A little ball with eyes at the top of the page that follows your cursor and shows the time. Hover it for the date, your next class and a focus timer; click its face to say hi. Right-click hides it.</small></div>
+          <label class="switch"><input type="checkbox" data-key="islandBuddy"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Stretch break reminders</b><small>The buddy reminds you to stand up, drink water or rest your eyes. Only counts time Stratos is in front.</small></div>
+          <select id="breakEvery">
+            <option value="0">Off</option><option value="20">Every 20 min</option><option value="30">Every 30 min</option>
+            <option value="40">Every 40 min</option><option value="60">Every hour</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Body shape</b></div>
+          <div class="seg" data-key="buddyShape"><button data-v="Ball">Ball</button><button data-v="Cube">Cube</button><button data-v="Pill">Pill</button><button data-v="Hexagon">Hexagon</button><button data-v="Hex flat">Hex flat</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Eyes</b></div>
+          <div class="seg" data-key="buddyEyes"><button data-v="Slant">Slant</button><button data-v="Dots">Dots</button><button data-v="Squares">Squares</button><button data-v="Sleepy">Sleepy</button><button data-v="Tall">Tall</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Body color</b><small>The eyes switch between dark and light to stay easy to see.</small></div>
+          <div class="swatches" id="buddyColor"></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Glow</b><small>A soft white glow under the pill.</small></div>
+          <label class="switch"><input type="checkbox" data-key="buddyGlow"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="sidebar">
+      <h2>Sidebar</h2>
+      <p class="sub">Where the sidebar lives and how it behaves when collapsed.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Position</b></div>
+          <div class="seg" data-key="sidebarRight"><button data-v="false">Left</button><button data-v="true">Right</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Width</b></div>
+          <div class="slider"><input type="range" min="200" max="420" step="4" data-key="sidebarWidth"><output></output></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Collapsed sidebar</b><small><kbd>Ctrl</kbd> <kbd>B</kbd> collapses and expands it.</small></div>
+          <div class="seg" data-key="sidebar"><button data-v="true">Expanded</button><button data-v="false">Collapsed</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>When collapsed, show</b></div>
+          <div class="seg" data-key="collapsedStyle"><button data-v="icons">Favicons</button><button data-v="hidden">Nothing</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Expand on hover</b><small>Slide the full sidebar over the page when the mouse reaches it.</small></div>
+          <label class="switch"><input type="checkbox" data-key="hoverExpand"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Window buttons</b><small>The close / minimize / maximize dots.</small></div>
+          <label class="switch"><input type="checkbox" data-key="showWinControls"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="tabs">
+      <h2>Tabs</h2>
+      <p class="sub">Drag tabs into Essentials to pin them for every workspace. Drag a tab onto another for split view; shift+click tabs to group them.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Tabs</b><small>In the sidebar, or in a row along the top of the window.</small></div>
+          <div class="seg" data-key="tabsLayout"><button data-v="side">Sidebar</button><button data-v="top">On top</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Close button</b></div>
+          <div class="seg" data-key="closeButton"><button data-v="hover">On hover</button><button data-v="always">Always</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>New tab opens</b><small>What Ctrl+T and the + button do: a quick search popup over the page, or a full new tab page.</small></div>
+          <div class="seg" data-key="newTabOpens"><button data-v="popup">Search popup</button><button data-v="page">New tab page</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Open new tabs</b></div>
+          <div class="seg" data-key="newTabPosition"><button data-v="end">At the end</button><button data-v="next">Next to current</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workspaces">
+      <h2>Workspaces</h2>
+      <p class="sub">Separate sets of tabs. Switch with the icons at the bottom of the sidebar.</p>
+      <div class="card" id="wsList"></div>
+      <p><button class="btn" id="addWs">+ New workspace</button></p>
+    </section>
+
+    <section id="extensions">
+      <h2>Extensions</h2>
+      <p class="sub">Install Chrome extensions from the Chrome Web Store. Their buttons appear at the top of the sidebar.</p>
+      <div class="card" id="extList"></div>
+      <p><button class="btn accent" id="getExt">Get extensions from Chrome Web Store</button></p>
+      <p class="note">Most extensions work, including password managers, Dark Reader and React DevTools. Some that need parts of Chrome that Stratos doesn't have may not.</p>
+    </section>
+
+    <section id="performance">
+      <h2>Performance</h2>
+      <p class="sub">Keep Stratos light when you have lots of tabs open.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Unload inactive tabs</b><small>Frees memory from tabs you haven't used in a while. They reload when you click them. Tabs playing audio are never unloaded.</small></div>
+          <select data-key="unloadAfter" id="unloadAfter">
+            <option value="0">Never</option><option value="10">After 10 min</option><option value="30">After 30 min</option>
+            <option value="60">After 1 hour</option><option value="120">After 2 hours</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Dev ring on local pages</b><small>A glowing ring around localhost, 127.0.0.1, *.local and file:// pages so you always know you're on your dev build.</small></div>
+          <label class="switch"><input type="checkbox" data-key="devRing"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <h2>Privacy &amp; Shields</h2>
+      <p class="sub">Protection runs on every site. Turn shields off for one site from the shield button.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Ads &amp; trackers blocked</b><small>Since you started using Stratos.</small></div>
+          <div class="stat" id="blocked">0</div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Block ads, trackers &amp; cookie banners</b><small>EasyList, EasyPrivacy and uBlock Origin filter lists.</small></div>
+          <label class="switch"><input type="checkbox" data-key="blockAds"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Block third-party cookies</b><small>Stops sites following you across the web. Turn off if a login breaks.</small></div>
+          <label class="switch"><input type="checkbox" data-key="blockCookies"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Strip tracking from links</b><small>Removes utm_, fbclid, gclid and similar.</small></div>
+          <label class="switch"><input type="checkbox" data-key="stripParams"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Send Global Privacy Control</b><small>Tells sites not to sell or share your data.</small></div>
+          <label class="switch"><input type="checkbox" data-key="gpc"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Filter lists</b><small id="lists"></small></div>
+          <button class="btn" id="updateLists">Update now</button>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Sites with shields down</b></div>
+          <div class="chips" id="unshielded"></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Clear browsing data</b><small>Cookies, site storage and cache. You'll be signed out of sites.</small></div>
+          <button class="btn danger" id="clearData">Clear data</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="search">
+      <h2>Search</h2>
+      <p class="sub">Used by the address bar and the new tab page.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Search engine</b></div>
+          <select id="engine" data-key="search"></select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Search suggestions</b><small>Show suggestions as you type in the Ctrl+T box. What you type is sent to your search engine.</small></div>
+          <label class="switch"><input type="checkbox" data-key="suggestions"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Browsing history</b><small>Used for the History panel and Ctrl+T suggestions. Stored only on this computer.</small></div>
+          <button class="btn danger" id="clearHistory">Clear history</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="school">
+      <h2>School</h2>
+      <p class="sub">Your class schedule on the new tab page: which class is on, how long is left, and the rest of the day.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Show my school schedule</b><small id="schoolNow">On the new tab page.</small></div>
+          <label class="switch"><input type="checkbox" data-key="school"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Schedule</b><small id="schoolSrcNote"></small></div>
+          <select id="schoolSource">
+            <option value="app">School Schedule app (live)</option>
+            <option value="wilton">Wilton High School (Stratos' copy)</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Countdown in the island</b><small>A small pill at the top of the page during class, when nothing is playing.</small></div>
+          <label class="switch"><input type="checkbox" data-key="schoolIsland"><span></span></label>
+        </div>
+        <div class="row" id="todayRow">
+          <div class="label"><b>Today is…</b><small>If the letter day is wrong (snow day, assembly), set today's and the rest of the rotation follows.</small></div>
+          <div class="seg" id="todaySeg"></div>
+        </div>
+        <div class="row col" id="classesRow">
+          <div class="label"><b>Classes</b><small>Name each block and pick its color.</small></div>
+          <div class="grid2" id="classList"></div>
+        </div>
+        <div class="row col" id="daysOffRow">
+          <div class="label"><b>Days off</b><small>Holidays and breaks, so the letter days skip them.</small></div>
+          <div id="offList" style="display:grid;gap:6px"></div>
+          <div class="off">
+            <input class="field" type="date" id="offStart"><span class="empty">to</span><input class="field" type="date" id="offEnd">
+            <input class="field" type="text" id="offName" placeholder="Name (optional)" maxlength="40">
+            <button class="btn" id="offAdd">Add</button>
+          </div>
+        </div>
+        <div class="row" id="resyncRow">
+          <div class="label"><b>Start over from this computer</b><small>Replace Stratos' copy with the School Schedule app's data (or the built-in Wilton schedule if the app isn't installed).</small></div>
+          <button class="btn" id="schoolResync">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="passwords">
+      <h2>Passwords</h2>
+      <p class="sub" id="pwSub">Stratos offers to save a password when you sign in, and to fill it next time. Passwords are locked with your system keyring.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Offer to save and fill passwords</b><small>Fill from the island, or right-click a login box → Fill Saved Login. Right-click a password box → Suggest Strong Password.</small></div>
+          <label class="switch"><input type="checkbox" data-key="passwordsOffer"><span></span></label>
+        </div>
+        <div class="row">
+          <input class="field" id="pwSearch" placeholder="Search saved passwords" style="flex:1">
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="pwImport">Import CSV</button>
+            <button class="btn" id="pwExport">Export</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="pwList" style="margin-top:10px"></div>
+    </section>
+
+    <section id="import">
+      <h2>Import data</h2>
+      <p class="sub">Bring over history, bookmarks and saved passwords from other browsers on this computer. Passwords go straight into your locked password list. Your old bookmarks bar becomes Essentials; all bookmarks are searchable with Ctrl+T.</p>
+      <div class="card" id="impList"></div>
+      <p class="note-line" style="margin-top:10px">Passwords: export them from the other browser as a CSV file (Brave/Chrome: Settings → Passwords → Export; Firefox/Zen: about:logins → ⋯ → Export), then use <b>Import CSV</b> under Passwords and delete the file.</p>
+    </section>
+
+    <section id="keys">
+      <h2>Shortcuts</h2>
+      <p class="sub">&nbsp;</p>
+      <div class="card keys" id="keyList"></div>
+    </section>
+
+    <section id="about">
+      <h2>About Stratos</h2>
+      <p class="sub" id="version"></p>
+      <div class="card news" id="newsCard" hidden>
+        <div class="news-head"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3v4M17 5h4"/></svg>What's new in <span id="newsVer"></span></div>
+        <ul id="newsList"></ul>
+        <a class="news-all" href="https://github.com/agsid/stratos/blob/main/CHANGELOG.md" target="_blank">Full changelog</a>
+      </div>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Updates</b><small id="updNote">Stratos updates itself: new versions download in the background and install the next time you close it.</small></div>
+          <button class="btn" id="updBtn">Check now</button>
+        </div>
+        <div class="row">
+          <div class="label"><b>Setup</b><small>Go through the welcome steps again: import, colors, tabs and your buddy.</small></div>
+          <button class="btn" id="welcomeBtn">Run setup</button>
+        </div>
+      </div>
+    </section>
+  </div></main>
+
+  <script>
+    const api = window.driftSettings;
+    const $ = (s) => document.querySelector(s);
+    const ACCENTS = ['#8b7cf6', '#f2765a', '#3fb6a8', '#e5b94e', '#5aa0f2', '#e06bb3', '#7bc96f', '#ef4444', '#a3a3a3'];
+    const BUDDY_COLORS = ['#f3f2f8', '#fcd34d', '#fdba74', '#f9a8d4', '#c4b5fd', '#7dd3fc', '#86efac', '#3b3946'];
+    const BGS = ['#141318', '#0b0b0d', '#101722', '#141a1c', '#1b1418', '#121a14', '#1e1b16', '#1c1c1f'];
+    let I = null;
+    $('#welcomeBtn').onclick = () => api.welcome();
+
+    // Toasts are shown by Stratos' sileo toast layer.
+    const toast = (msg) => api.toast({ type: 'success', title: msg });
+
+    async function set(key, value) {
+      if (await api.set(key, value)) { I.settings[key] = value; render(); }
+    }
+
+    const GRADS = [
+      ['off', 'None', 'rgba(255,255,255,.06)'], ['soft', 'Soft (workspace color)', 'linear-gradient(135deg, var(--accent), var(--bg))'],
+      ['aurora', 'Aurora', 'linear-gradient(135deg, #7c3aed, #06b6d4)'], ['sunset', 'Sunset', 'linear-gradient(135deg, #f97316, #db2777)'],
+      ['ocean', 'Ocean', 'linear-gradient(135deg, #2563eb, #14b8a6)'], ['forest', 'Forest', 'linear-gradient(135deg, #16a34a, #0ea5e9)'],
+      ['candy', 'Candy', 'linear-gradient(135deg, #ec4899, #8b5cf6)'],
+    ];
+    function swatches(box, colors, current, pick) {
+      box.replaceChildren();
+      const cur = (current || '').toLowerCase();
+      for (const c of colors) {
+        const b = document.createElement('button');
+        b.className = `sw${c === cur ? ' on' : ''}`;
+        b.style.setProperty('--c', c);
+        b.title = c;
+        b.onclick = () => pick(c);
+        box.append(b);
+      }
+      const l = document.createElement('label');
+      l.className = `sw custom${colors.includes(cur) ? '' : ' on'}`;
+      l.title = 'Pick any color';
+      const inp = document.createElement('input');
+      inp.type = 'color'; inp.value = cur || '#888888';
+      inp.oninput = () => pick(inp.value, true);
+      l.append(inp);
+      box.append(l);
+    }
+
+    function render() {
+      const s = I.settings;
+      const ws = I.workspaces.find((w) => w.id === I.activeWs) || I.workspaces[0];
+      document.documentElement.style.setProperty('--accent', ws.color);
+      document.documentElement.style.setProperty('--bg', s.bg);
+
+      if (document.activeElement?.type !== 'color') {
+        swatches($('#accent'), ACCENTS, ws.color, async (c) => { I = await api.ws({ action: 'update', id: ws.id, color: c }); render(); });
+        swatches($('#bg'), BGS, s.bg, (c) => set('bg', c));
+        const gb = $('#grads'); gb.replaceChildren();
+        for (const [k, label, bg] of GRADS) {
+          const b = document.createElement('button');
+          b.className = `gsw${(s.bgGradient || 'soft') === k ? ' on' : ''}`;
+          b.style.background = bg; b.title = label;
+          b.innerHTML = `<span>${label.split(' ')[0]}</span>`;
+          b.onclick = () => set('bgGradient', k);
+          gb.append(b);
+        }
+        swatches($('#buddyColor'), BUDDY_COLORS, s.buddyColor, (c) => set('buddyColor', c));
+      }
+      document.querySelectorAll('input[type=checkbox][data-key]').forEach((i) => { i.checked = !!s[i.dataset.key]; });
+      document.querySelectorAll('input[type=range][data-key]').forEach((i) => {
+        if (document.activeElement !== i) i.value = s[i.dataset.key];
+        i.nextElementSibling.textContent = `${s[i.dataset.key]}px`;
+      });
+      document.querySelectorAll('.seg[data-key]').forEach((g) => {
+        g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(s[g.dataset.key])));
+      });
+      $('#restart').hidden = s.forceDark === I.forceDarkActive;
+
+      // preview
+      const scale = 0.35;
+      const side = s.sidebar ? s.sidebarWidth * scale : s.collapsedStyle === 'icons' ? 22 : 0;
+      $('#preview').classList.toggle('right', s.sidebarRight);
+      $('#pvSide').style.width = `${side}px`;
+      $('#pvSide').style.display = side ? 'flex' : 'none';
+      $('#pvSide').querySelectorAll('i').forEach((i) => { i.style.width = s.sidebar ? '' : '12px'; });
+      $('#preview').style.padding = `${Math.max(2, s.gap * 0.6)}px`;
+      $('#pvPage').style.borderRadius = `${s.radius * 0.6}px`;
+
+      // workspaces
+      const list = $('#wsList');
+      list.replaceChildren();
+      for (const w of I.workspaces) {
+        const row = document.createElement('div');
+        row.className = 'ws';
+        row.style.setProperty('--c', w.color);
+        const ico = document.createElement('input');
+        ico.className = 'ico'; ico.value = w.icon; ico.title = 'Type or paste any emoji';
+        ico.onfocus = () => ico.select();
+        ico.oninput = async () => {
+          const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+          const g = [...seg.segment(ico.value.trim())].map((x) => x.segment);
+          const pick = g.find((x) => x !== w.icon) || g[0];
+          if (!pick) return;
+          I = await api.ws({ action: 'update', id: w.id, icon: pick }); render();
+        };
+        const name = document.createElement('input');
+        name.type = 'text'; name.value = w.name; name.maxLength = 40;
+        name.onchange = async () => { I = await api.ws({ action: 'update', id: w.id, name: name.value }); render(); };
+        name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
+        const col = document.createElement('label');
+        col.className = 'sw custom'; col.title = 'Workspace color';
+        const ci = document.createElement('input');
+        ci.type = 'color'; ci.value = w.color;
+        ci.oninput = async () => { I = await api.ws({ action: 'update', id: w.id, color: ci.value }); };
+        ci.onchange = render;
+        col.append(ci);
+        row.append(ico, name);
+        if (w.id === I.activeWs) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'current'; row.append(t); }
+        row.append(col);
+        const del = document.createElement('button');
+        del.className = 'btn danger'; del.textContent = 'Delete';
+        del.disabled = I.workspaces.length < 2;
+        del.style.opacity = del.disabled ? .4 : 1;
+        del.onclick = async () => {
+          if (!confirm(`Delete "${w.name}" and close its tabs?`)) return;
+          I = await api.ws({ action: 'delete', id: w.id }); render();
+        };
+        row.append(del);
+        list.append(row);
+      }
+
+      // privacy
+      $('#blocked').textContent = s.totalBlocked.toLocaleString();
+      $('#lists').textContent = !I.engineReady ? 'Loading…' : s.listsUpdated ? `Updated ${new Date(s.listsUpdated).toLocaleString()}` : 'Active';
+      const chips = $('#unshielded');
+      chips.replaceChildren();
+      if (!I.shieldsOff.length) chips.innerHTML = '<span class="empty">None — shields are up everywhere.</span>';
+      for (const h of I.shieldsOff) {
+        const c = document.createElement('span'); c.className = 'chip'; c.textContent = h;
+        const x = document.createElement('button'); x.textContent = '×'; x.title = 'Turn shields back on';
+        x.onclick = async () => { I = await api.unshield(h); render(); };
+        c.append(x); chips.append(c);
+      }
+
+      // search
+      const sel = $('#engine');
+      if (!sel.options.length) for (const [k, n] of Object.entries(I.searchEngines)) sel.append(new Option(n, k));
+      sel.value = s.search;
+
+      $('#unloadAfter').value = String(s.unloadAfter);
+      $('#breakEvery').value = String(s.breakEvery ?? 40);
+      renderExtensions();
+      $('#version').textContent = `Version ${I.version} · Electron ${I.electron} · Chromium ${I.chrome}`;
+      $('#newsCard').hidden = !I.whatsNew?.length;
+      $('#newsVer').textContent = I.version;
+      $('#newsList').replaceChildren(...(I.whatsNew || []).map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
+    }
+
+    // controls
+    document.querySelectorAll('input[type=checkbox][data-key]').forEach((i) => { i.onchange = () => set(i.dataset.key, i.checked); });
+    document.querySelectorAll('input[type=range][data-key]').forEach((i) => { i.oninput = () => set(i.dataset.key, Number(i.value)); });
+    document.querySelectorAll('.seg[data-key]').forEach((g) => g.querySelectorAll('button').forEach((b) => {
+      b.onclick = () => {
+        const v = b.dataset.v;
+        set(g.dataset.key, v === 'true' ? true : v === 'false' ? false : v);
+      };
+    }));
+    $('#engine').onchange = (e) => set('search', e.target.value);
+    $('#unloadAfter').onchange = (e) => set('unloadAfter', Number(e.target.value));
+    $('#breakEvery').onchange = (e) => set('breakEvery', Number(e.target.value));
+    $('#getExt').onclick = () => api.openWebStore();
+    $('#clearHistory').onclick = async () => { if (confirm('Clear all browsing history?')) { await api.clearHistory(); } };
+    async function renderExtensions() {
+      const list = await api.extensions();
+      const box = $('#extList');
+      box.replaceChildren();
+      if (!list || !list.length) {
+        box.innerHTML = '<div class="row"><span class="empty">No extensions installed yet.</span></div>';
+        return;
+      }
+      for (const x of list) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('div');
+        label.className = 'label';
+        const b = document.createElement('b'); b.textContent = `${x.name}`;
+        const sm = document.createElement('small'); sm.textContent = `${x.version} · ${x.description}`.slice(0, 140);
+        label.append(b, sm);
+        const del = document.createElement('button');
+        del.className = 'btn danger'; del.textContent = 'Remove';
+        del.onclick = async () => { if (confirm(`Remove ${x.name}?`)) { await api.removeExtension(x.id); renderExtensions(); } };
+        row.append(label, del);
+        box.append(row);
+      }
+    }
+    $('#restart').onclick = () => api.restart();
+    $('#addWs').onclick = async () => { I = await api.ws({ action: 'add' }); render(); toast('Workspace added'); };
+    $('#updateLists').onclick = async () => { $('#lists').textContent = 'Updating…'; I = await api.updateLists(); render(); };
+    $('#clearData').onclick = async () => {
+      if (!confirm('Clear cookies, site data and cache? You will be signed out of websites.')) return;
+      await api.clearData();
+    };
+
+    const KEYS = [
+      ['Close tab', 'Ctrl W'], ['Reopen closed tab', 'Ctrl Shift T'],
+      ['Next / previous tab', 'Ctrl Tab'], ['Go to tab 1–8 / last', 'Ctrl 1–9'], ['Focus address bar', 'Ctrl L'],
+      ['Find in page', 'Ctrl F'], ['Dev tools pill (phone / tablet / console)', 'Ctrl D'], ['Console', 'F12'], ['Add to / remove from Essentials', 'Ctrl Shift D'], ['Collapse / expand sidebar', 'Ctrl B'],
+      ['Toggle shields for site', 'Ctrl Shift S'], ['Screenshot an area', 'Ctrl Shift X'], ['Back / forward', 'Alt ← / →'], ['Reload', 'Ctrl R'],
+      ['Zoom in / out / reset', 'Ctrl + / − / 0'], ['Search box over page', 'Ctrl T'], ['Settings', 'Ctrl ,'], ['Quit', 'Ctrl Q'],
+    ];
+    $('#keyList').innerHTML = KEYS.map(([a, k]) => `<div>${a}</div><div>${k.split(' ').map((x) => (x === '/' ? ' / ' : `<kbd>${x}</kbd>`)).join(' ')}</div>`).join('');
+
+    // highlight nav item for the section in view
+    const links = [...document.querySelectorAll('nav a')];
+    for (const a of links) a.title = a.textContent.trim(); // the collapsed nav shows only icons
+    const main = document.querySelector('main');
+    main.addEventListener('scroll', () => {
+      let cur = links[0];
+      for (const a of links) if (document.querySelector(a.getAttribute('href')).offsetTop - 80 <= main.scrollTop) cur = a;
+      links.forEach((a) => a.classList.toggle('on', a === cur));
+    });
+
+    // ---------------------------------------------------------- school
+    let SC = null;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    async function renderSchool(info) {
+      SC = info || await api.school();
+      if (!SC) return;
+      const on = I?.settings?.school;
+      $('#schoolSource').value = I?.settings?.schoolSource || 'wilton';
+      $('#schoolSource').querySelector('[value=app]').disabled = !SC.appFound;
+      $('#schoolSrcNote').textContent = SC.editable
+        ? 'Stratos\'s own copy of the Wilton bell schedule. Edit it below.'
+        : SC.appFound ? 'Read from the School Schedule app on this computer, and kept in sync. Edit classes and days off in that app.' : 'The School Schedule app isn\'t installed.';
+      const st = SC.state;
+      const fmt = (sec) => { const m = Math.ceil(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`; };
+      $('#schoolNow').textContent = !on ? 'On the new tab page.'
+        : !st ? 'Couldn\'t read the schedule.'
+          : st.state === 'in' ? `Now: ${st.current.name}, ${fmt(st.seconds)} left (${st.dayLabel} day)`
+            : st.state === 'between' ? `${st.next.name} starts in ${fmt(st.seconds)} (${st.dayLabel} day)`
+              : st.state === 'before' ? `Today is ${st.dayLabel} day. ${st.next.name} first.`
+                : st.nextDate ? `No class now. Next school day: ${new Date(`${st.nextDate}T00:00`).toLocaleDateString([], { weekday: 'long' })}${st.nextLabel ? ` (${st.nextLabel})` : ''}.` : 'No class now.';
+      for (const id of ['#todayRow', '#classesRow', '#daysOffRow', '#resyncRow']) $(id).hidden = !on || !SC.editable;
+      $('#schoolSource').closest('.row').hidden = !on;
+      $('[data-key=schoolIsland]').closest('.row').hidden = !on;
+      if (!on || !SC.editable) return;
+
+      const seg = $('#todaySeg');
+      seg.replaceChildren();
+      for (const L of SC.school.dayLabels) {
+        const b = el('button', st?.dayLabel === L ? 'on' : '', L);
+        b.onclick = async () => renderSchool(await api.schoolEdit({ today: L }));
+        seg.append(b);
+      }
+      const list = $('#classList');
+      if (!list.contains(document.activeElement)) {
+        list.replaceChildren();
+        for (const c of SC.classes) {
+          const row = el('div', 'cls');
+          const col = el('input'); col.type = 'color'; col.value = c.colorHex || '#888888';
+          col.onchange = async () => renderSchool(await api.schoolEdit({ classes: [{ key: c.key, colorHex: col.value }] }));
+          const name = el('input', 'field'); name.value = c.name; name.maxLength = 40; name.placeholder = c.key;
+          name.onchange = async () => { await api.schoolEdit({ classes: [{ key: c.key, name: name.value }] }); };
+          name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
+          row.append(col, name);
+          list.append(row);
+        }
+      }
+      const offs = $('#offList');
+      offs.replaceChildren();
+      const days = SC.school.daysOff || [];
+      if (!days.length) offs.append(el('span', 'empty', 'None yet.'));
+      days.forEach((r, i) => {
+        const row = el('div', 'off');
+        const when = r.end && r.end !== r.start ? `${r.start} → ${r.end}` : r.start;
+        row.append(el('span', '', `${when}${r.name ? ` · ${r.name}` : ''}`));
+        const x = el('button', 'btn danger', 'Remove');
+        x.style.marginLeft = 'auto';
+        x.onclick = async () => renderSchool(await api.schoolEdit({ daysOff: days.filter((_, j) => j !== i) }));
+        row.append(x);
+        offs.append(row);
+      });
+    }
+    $('#schoolSource').onchange = async (e) => { await set('schoolSource', e.target.value); renderSchool(); };
+    $('#offAdd').onclick = async () => {
+      const start = $('#offStart').value;
+      if (!start) return;
+      const end = $('#offEnd').value || start;
+      const daysOff = [...(SC?.school?.daysOff || []), { start, end, name: $('#offName').value }];
+      renderSchool(await api.schoolEdit({ daysOff }));
+      $('#offStart').value = $('#offEnd').value = $('#offName').value = '';
+    };
+    $('#schoolResync').onclick = async () => { if (confirm('Replace Stratos\'s copy of your schedule (class names, days off) with the data on this computer?')) renderSchool(await api.schoolResync()); };
+
+    // ---------------------------------------------------------- passwords
+    let PW = null;
+    async function renderPasswords(data) {
+      PW = data || await api.passwords();
+      const box = $('#pwList');
+      box.replaceChildren();
+      if (!PW) return;
+      if (!PW.available) { box.append(Object.assign(el('div', 'row'), { innerHTML: '' })); box.firstChild.append(el('span', 'empty', PW.reason)); return; }
+      const q = $('#pwSearch').value.toLowerCase().trim();
+      const list = PW.list.filter((c) => !q || c.origin.toLowerCase().includes(q) || c.username.toLowerCase().includes(q));
+      if (!list.length) { const r = el('div', 'row'); r.append(el('span', 'empty', PW.list.length ? 'No matches.' : 'No saved passwords yet. Sign in to a site and Stratos will offer to save it.')); box.append(r); return; }
+      for (const c of list) {
+        const host = new URL(c.origin).host;
+        const row = el('div', 'pw');
+        const who = el('div', 'who');
+        who.append(el('b', '', host));
+        const sm = el('small', '', c.username || '(no username)');
+        who.append(sm);
+        const reveal = el('button', 'btn', 'Show');
+        let shown = false;
+        reveal.onclick = async () => {
+          shown = !shown;
+          sm.textContent = shown ? `${c.username || '(no username)'}  ·  ${await api.passwordReveal(c.id)}` : (c.username || '(no username)');
+          reveal.textContent = shown ? 'Hide' : 'Show';
+        };
+        const copy = el('button', 'btn', 'Copy');
+        copy.onclick = () => api.passwordCopy(c.id);
+        const del = el('button', 'btn danger', 'Delete');
+        del.onclick = async () => { if (confirm(`Delete the saved password for ${c.username || host}?`)) renderPasswords(await api.passwordDelete(c.id)); };
+        row.append(who, reveal, copy, del);
+        box.append(row);
+      }
+    }
+    $('#pwSearch').oninput = () => renderPasswords(PW);
+    $('#pwImport').onclick = async () => {
+      const r = await api.passwordsImport();
+      if (!r) return;
+      if (r.error) api.toast({ type: 'error', title: r.error });
+      else if (r.result) api.toast({ type: 'success', title: `Imported ${r.result.added} new, ${r.result.updated} updated` });
+      renderPasswords(r);
+    };
+    $('#pwExport').onclick = async () => {
+      if (confirm('Export saved passwords to an unencrypted CSV file? Anyone who gets the file can read them.')) api.passwordsExport();
+    };
+
+    // ---------------------------------------------------------- import
+    // The import animation (see .impfx): chips fly along an arc from the browser's badge into
+    // Stratos' while it reads, then the counters roll up to what was imported.
+    const BRAND = { Brave: '#fb542b', Chrome: '#4285f4', Edge: '#0c8ce9', Firefox: '#ff7139', Zen: '#2b2a33', Vivaldi: '#ef3939', Opera: '#ff1b2d', Chromium: '#4a90d9', Floorp: '#1f6feb', LibreWolf: '#00acff', Arc: '#fb7185' };
+    const FX_ICON = {
+      history: ['#60a5fa', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
+      bookmarks: ['#fcd34d', 'M6 3h12v18l-6-4-6 4z'],
+      passwords: ['#4ade80', 'M8 11V8a4 4 0 1 1 8 0v3M6 11h12v9H6zM12 15v2'],
+    };
+    let APP_ICON = null;
+    function importFx(row, browser, what, logo) {
+      row.querySelector('.impfx')?.remove();
+      const fx = el('div', 'impfx');
+      fx.innerHTML = `<svg class="arc"><path/></svg><div class="badge src" style="--b:${BRAND[browser] || '#555'}"></div><div class="badge dst"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div><div class="counts"></div>`;
+      // the browsers' real logos when they're installed; a letter / the old mark otherwise
+      const srcB = fx.querySelector('.badge.src');
+      if (logo) { const i = new Image(); i.src = logo; i.alt = ''; srcB.classList.add('logo'); srcB.append(i); } else srcB.textContent = browser[0];
+      const dstB = fx.querySelector('.badge.dst');
+      if (APP_ICON) { const i = new Image(); i.src = APP_ICON; i.alt = ''; dstB.classList.add('logo'); dstB.prepend(i); } else dstB.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24"><path d="M5 15c3-6 11-6 14 0M8 11c2-3 6-3 8 0"/></svg>');
+      row.append(fx);
+      requestAnimationFrame(() => fx.classList.add('on'));
+      const kinds = Object.keys(FX_ICON).filter((k) => what[k]);
+      const counts = fx.querySelector('.counts');
+      for (const k of kinds) { const s = el('span'); s.dataset.k = k; s.innerHTML = `<b>0</b>${k}`; counts.append(s); }
+      let path = '';
+      const shape = () => {
+        const w = fx.clientWidth || 600;
+        const x0 = 42; const x1 = w - 42; const y = 75;
+        path = `M ${x0} ${y} C ${w * 0.32} 0, ${w * 0.68} 0, ${x1} ${y}`;
+        fx.querySelector('svg.arc path').setAttribute('d', path);
+      };
+      setTimeout(shape, 30);
+      const src = fx.querySelector('.badge.src');
+      const dst = fx.querySelector('.badge.dst');
+      src.classList.add('give');
+      let i = 0;
+      const timer = setInterval(() => {
+        if (!path) return;
+        const k = kinds[i++ % kinds.length];
+        const c = el('div', 'chip');
+        c.innerHTML = `<svg viewBox="0 0 24 24"><path d="${FX_ICON[k][1]}"/></svg>`;
+        c.style.setProperty('--c', FX_ICON[k][0]);
+        c.style.setProperty('--d', `${0.8 + Math.random() * 0.35}s`);
+        c.style.offsetPath = `path('${path}')`;
+        c.addEventListener('animationend', () => { c.remove(); dst.classList.remove('gulp'); void dst.offsetWidth; dst.classList.add('gulp'); });
+        fx.append(c);
+      }, 110);
+      return {
+        finish(r) {
+          clearInterval(timer);
+          src.classList.remove('give');
+          if (!r?.ok || (r.errors?.length && !r.history && !r.bookmarks && !r.passwords && !r.passwordsUpdated)) { fx.classList.add('fail'); setTimeout(() => fx.classList.remove('on'), 2200); return; }
+          setTimeout(() => fx.classList.add('done'), 500);
+          const to = { history: r.history || 0, bookmarks: r.bookmarks || 0, passwords: (r.passwords || 0) + (r.passwordsUpdated || 0) };
+          const t0 = performance.now();
+          const tick = (now) => {
+            const u = Math.min(1, (now - t0) / 1100);
+            const e = 1 - (1 - u) ** 3;
+            for (const s of counts.children) s.querySelector('b').textContent = Math.round(to[s.dataset.k] * e).toLocaleString();
+            if (u < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        },
+      };
+    }
+
+    async function renderImport() {
+      const box = $('#impList');
+      const list = await api.browsers();
+      if (!APP_ICON) APP_ICON = await api.appIcon?.().catch(() => null);
+      box.replaceChildren();
+      if (!list?.length) { const r = el('div', 'row'); r.append(el('span', 'empty', 'No other browsers found on this computer.')); box.append(r); return; }
+      for (const p of list) {
+        const row = el('div', 'row');
+        const label = el('div', 'label');
+        label.append(el('b', '', p.browser), el('small', '', p.profile));
+        if (p.icon) { const i = new Image(); i.className = 'blogo'; i.src = p.icon; i.alt = ''; row.append(i); }
+        const ctl = el('div', 'imp');
+        const mk = (txt) => { const l = el('label'); const c = el('input'); c.type = 'checkbox'; c.checked = true; l.append(c, txt); return [l, c]; };
+        const [lh, ch] = mk('History');
+        const [lb, cb] = mk('Bookmarks');
+        const [lp, cp] = mk('Passwords');
+        const go = el('button', 'btn accent', 'Import');
+        const status = el('div', 'imp-status');
+        go.onclick = async () => {
+          if (!ch.checked && !cb.checked && !cp.checked) { status.className = 'imp-status bad'; status.textContent = 'Tick History, Bookmarks or Passwords first.'; return; }
+          const what = { history: ch.checked, bookmarks: cb.checked, passwords: cp.checked };
+          go.disabled = true; go.textContent = 'Importing…';
+          status.className = 'imp-status'; status.textContent = '';
+          const fx = importFx(row, p.browser, what, p.icon);
+          let r = null;
+          const started = Date.now();
+          try { r = await api.importFrom(p.id, what); } catch (e) { r = { ok: false, error: e.message }; }
+          await new Promise((res) => setTimeout(res, Math.max(0, 1700 - (Date.now() - started)))); // let the animation play
+          go.disabled = false; go.textContent = 'Import';
+          fx.finish(r);
+          if (!r?.ok) {
+            status.className = 'imp-status bad'; status.textContent = r?.error || 'Import failed.';
+            api.toast({ type: 'error', title: `Couldn't import from ${p.browser}`, description: r?.error || '' });
+            return;
+          }
+          const bits = [];
+          if (ch.checked && !r.errors.some((x) => x.startsWith('History'))) bits.push(`${r.history.toLocaleString()} history`);
+          if (cb.checked && !r.errors.some((x) => x.startsWith('Bookmarks'))) bits.push(`${r.bookmarks} bookmarks`, `${r.essentials} new Essentials`);
+          if (cp.checked && (r.passwords || r.passwordsUpdated)) renderPasswords();
+          if (cp.checked && !r.errors.some((x) => x.startsWith('Passwords'))) bits.push(`${r.passwords} passwords${r.passwordsUpdated ? ` (${r.passwordsUpdated} updated)` : ''}`);
+          const done = bits.length ? `Imported ${bits.join(', ')}.` : '';
+          status.className = `imp-status ${r.errors.length ? 'bad' : 'ok'}`;
+          status.textContent = [done && `✓ ${done}`, ...r.errors].filter(Boolean).join(' ');
+          if (bits.length) api.toast({ type: r.errors.length ? 'warning' : 'success', title: `${p.browser}: ${done}`, description: r.errors[0] || 'History shows up in Ctrl+T and the History panel.' });
+          else api.toast({ type: 'error', title: `Couldn't import from ${p.browser}`, description: r.errors[0] });
+        };
+        ctl.append(lh, lb, lp, go);
+        row.append(label, ctl, status);
+        box.append(row);
+      }
+    }
+
+    async function refresh() { I = await api.get(); if (I) { render(); renderSchool(); renderPasswords(); renderUpdate(); } }
+
+    // Updates (About)
+    let updPoll = 0;
+    async function renderUpdate(st) {
+      st = st || await api.update();
+      if (!st) return;
+      const note = $('#updNote');
+      const btn = $('#updBtn');
+      const when = st.checked ? ` · checked ${new Date(st.checked).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+      btn.hidden = false; btn.disabled = false; btn.textContent = 'Check now';
+      if (st.status === 'unsupported') {
+        note.textContent = 'This copy can\'t update itself (portable or developer build). Install Stratos from the download page to get automatic updates.';
+        btn.hidden = true;
+      } else if (st.status === 'checking') { note.textContent = 'Checking for updates…'; btn.disabled = true; }
+      else if (st.status === 'downloading') { note.textContent = `Downloading Stratos ${st.version}… ${st.progress}%`; btn.disabled = true; }
+      else if (st.status === 'ready') { note.textContent = `Stratos ${st.version} is ready. It installs the next time you close Stratos.`; btn.textContent = 'Restart now'; }
+      else if (st.status === 'latest') note.textContent = `You have the latest version${when}.`;
+      else if (st.status === 'error') note.textContent = `Couldn't check for updates: ${st.error}`;
+      else note.textContent = 'Stratos updates itself: new versions download in the background and install the next time you close it.';
+      clearTimeout(updPoll);
+      if (['checking', 'downloading'].includes(st.status)) updPoll = setTimeout(() => renderUpdate(), 1000);
+    }
+    $('#updBtn').onclick = async () => {
+      const st = await api.update();
+      if (st?.status === 'ready') return api.updateInstall();
+      renderUpdate(await api.updateCheck());
+      setTimeout(() => renderUpdate(), 400);
+    };
+    renderImport();
+    refresh();
+
+    // Search: show only the options (rows) whose name or description matches; a match on a
+    // section's title shows the whole section.
+    const searchBox = $('#setSearch');
+    function filterSettings() {
+      const q = searchBox.value.trim().toLowerCase();
+      let any = false;
+      for (const sec of document.querySelectorAll('main section')) {
+        const title = (sec.querySelector('h2')?.textContent || '').toLowerCase();
+        const secHit = !q || title.includes(q) || (sec.querySelector('.sub')?.textContent || '').toLowerCase().includes(q);
+        let rowsHit = 0;
+        for (const row of sec.querySelectorAll('.card > .row')) {
+          const label = row.querySelector('.label');
+          const hit = !q || secHit || (label && label.textContent.toLowerCase().includes(q));
+          row.classList.toggle('sfhide', !hit);
+          if (hit && !row.hidden) rowsHit++;
+        }
+        const show = !q || secHit || rowsHit > 0;
+        sec.classList.toggle('sfhide', !show);
+        if (show) any = true;
+      }
+      $('#noResults').hidden = any;
+      document.querySelector('nav').classList.toggle('searching', !!q);
+      if (q) document.querySelector('main').scrollTop = 0;
+    }
+    searchBox.addEventListener('input', filterSettings);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); searchBox.focus(); searchBox.select(); }
+      if (e.key === 'Escape' && document.activeElement === searchBox) { searchBox.value = ''; filterSettings(); }
+    });
+    // pick up changes made from the sidebar (e.g. workspace color, Ctrl+B)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    window.addEventListener('focus', refresh);
+  </script>
+</body>
+</html>
