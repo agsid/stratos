@@ -53,6 +53,46 @@ function wiltonAdvisory(rows) {
   return out;
 }
 
+// Shortened days at WHS end at 12:35. The district calendar gives only the dismissal time,
+// so the four blocks are spread evenly (7 minutes between); split blocks are cut in half.
+const WILTON_SHORT_TIMES = [['08:20', '09:18'], ['09:25', '10:24'], ['10:31', '11:29'], ['11:36', '12:35']];
+function wiltonShort(rows) {
+  let pos = -1;
+  let prevBlock = null;
+  return rows.map((r, i) => {
+    if (!(r[3] === '2/2' && r[0] === prevBlock)) pos++;
+    prevBlock = r[0];
+    const [s0, e0] = WILTON_SHORT_TIMES[Math.min(pos, 3)].map(t);
+    const mid = Math.round((s0 + e0) / 2);
+    const p = { name: `Block ${r[0]}`, start: r[3] === '2/2' ? mid : s0, end: r[3] === '1/2' ? mid : e0, kind: 'class', slot: i + 1 };
+    if (r[3]) p.part = r[3];
+    return p;
+  });
+}
+
+// Wilton Public Schools 2026-27 calendar (approved 5.7.2026), for the high school: days with
+// no school for students, WHS shortened days, and the last day.
+const WPS_CALENDAR = {
+  rev: 3,
+  yearEnd: '2027-06-11',
+  daysOff: [
+    ['2026-06-12', '2026-08-24', 'Summer break'],
+    ['2026-09-07', null, 'Labor Day'],
+    ['2026-09-21', null, 'Yom Kippur'],
+    ['2026-10-12', null, 'Columbus Day / Indigenous Peoples Day'],
+    ['2026-10-13', null, 'Professional learning (no school)'],
+    ['2026-11-03', null, 'Professional learning (no school)'],
+    ['2026-11-25', '2026-11-27', 'Thanksgiving recess'],
+    ['2026-12-24', '2027-01-01', 'Holiday recess'],
+    ['2027-01-18', null, 'Martin Luther King Jr. Day'],
+    ['2027-02-15', '2027-02-19', 'Winter recess'],
+    ['2027-03-26', null, 'Good Friday'],
+    ['2027-04-12', '2027-04-16', 'Spring recess'],
+    ['2027-05-31', null, 'Memorial Day'],
+  ].map(([start, end, name]) => ({ start, end: end || start, name, wps: true })),
+  shortDays: ['2026-09-09', '2026-10-21', '2026-11-02', '2026-12-09', '2026-12-23', '2027-01-13', '2027-01-19', '2027-01-20', '2027-03-10', '2027-04-07', '2027-06-09', '2027-06-10', '2027-06-11'],
+};
+
 // The known real week (the letters run backwards and skip around, so later dates are
 // worked out from these and can be corrected with "Today is…").
 const WILTON_DAYMAP = { '2026-11-16': 'B', '2026-11-17': 'A', '2026-11-18': 'D', '2026-11-19': 'C', '2026-11-20': 'B' };
@@ -73,10 +113,11 @@ function wilton() {
       return p;
     });
     schedules[`advisory:${n}`] = wiltonAdvisory(WILTON_ROWS[L]);
+    schedules[`short:${n}`] = wiltonShort(WILTON_ROWS[L]);
     plans.push({ day: n, slots: WILTON_ROWS[L].map((r) => key(r[0])) });
   });
   schedules.regular = schedules['regular:1'].map((p) => ({ ...p }));
-  schedules.short = [];
+  schedules.short = schedules['short:1'].map((p) => ({ ...p }));
   schedules.advisory = schedules['advisory:1'].map((p) => ({ ...p }));
   const dayMap = {};
   for (const [d, l] of Object.entries(WILTON_DAYMAP)) dayMap[d] = letters.indexOf(l) + 1;
@@ -85,8 +126,8 @@ function wilton() {
     school: {
       name: 'Wilton High School', weekdays: [0, 1, 2, 3, 4], schoolDaysOnly: true,
       rotationLength: 4, rotationStep: -1, dayLabels: letters, anchorDate: '2026-11-16', anchorDay: 2,
-      classPeriodCount: 5, dayMap, schedules, daysOff: [], yearEnd: null, advisoryEnabled: true,
-      advisoryWeekday: WILTON_ADV_WEEKDAY, wiltonRev: 2, advisoryClass: 'adv', shortDays: [], lunch: { enabled: false, classSlot: 4, waves: [], wavePerDay: [0] },
+      classPeriodCount: 5, dayMap, schedules, daysOff: WPS_CALENDAR.daysOff.map((x) => ({ ...x })), yearEnd: WPS_CALENDAR.yearEnd, advisoryEnabled: true,
+      advisoryWeekday: WILTON_ADV_WEEKDAY, wiltonRev: WPS_CALENDAR.rev, advisoryClass: 'adv', shortDays: [...WPS_CALENDAR.shortDays], lunch: { enabled: false, classSlot: 4, waves: [], wavePerDay: [0] },
     },
     classes,
     plans,
@@ -97,7 +138,8 @@ function wilton() {
 // Wilton schedules saved before Advisory moved to Thursdays: new bell times, and the old
 // Advisory slot comes out of C days (its class, if one was imported, becomes Advisory's).
 function migrateWilton(d, base) {
-  if (!d.school || d.school.name !== 'Wilton High School' || d.school.wiltonRev >= 2) return d;
+  if (!d.school || d.school.name !== 'Wilton High School' || d.school.wiltonRev >= WPS_CALENDAR.rev) return d;
+  if (d.school.wiltonRev >= 2) return addWpsCalendar(d, base);
   let advisoryClass = d.school.advisoryClass || 'adv';
   const plans = Array.isArray(d.plans) ? d.plans.map((p) => {
     if (p.day !== 3 || !Array.isArray(p.slots) || p.slots.length !== 5) return p;
@@ -107,10 +149,20 @@ function migrateWilton(d, base) {
   }) : d.plans;
   const classes = Array.isArray(d.classes) && !d.classes.some((c) => c.key === advisoryClass)
     ? [...d.classes, { key: 'adv', name: 'Advisory', colorHex: '#8B949E' }] : d.classes;
-  return {
+  return addWpsCalendar({
     ...d, plans, classes,
     school: { ...d.school, schedules: base.school.schedules, advisoryEnabled: true, advisoryWeekday: WILTON_ADV_WEEKDAY, wiltonRev: 2, advisoryClass },
-  };
+  }, base);
+}
+// The district calendar's days off and shortened days, added to what's already there (your
+// own days off stay), plus the shortened-day bell times.
+function addWpsCalendar(d, base) {
+  const have = new Set((d.school.daysOff || []).map((x) => x.start));
+  const daysOff = [...(d.school.daysOff || []), ...WPS_CALENDAR.daysOff.filter((x) => !have.has(x.start))].sort((a, b) => (a.start < b.start ? -1 : 1));
+  const shortDays = [...new Set([...(d.school.shortDays || []), ...WPS_CALENDAR.shortDays])].sort();
+  const schedules = { ...d.school.schedules };
+  for (const [k, v] of Object.entries(base.school.schedules)) if (k.startsWith('short')) schedules[k] = v;
+  return { ...d, school: { ...d.school, daysOff, shortDays, schedules, yearEnd: d.school.yearEnd || WPS_CALENDAR.yearEnd, wiltonRev: WPS_CALENDAR.rev } };
 }
 
 function normalize(data) {
@@ -421,4 +473,4 @@ const PRESETS = {
   wilton: { name: 'Wilton High School', powerschool: 'wilton.powerschool.com', schedule: '/guardian/myschedule.html', schoology: 'wilton.schoology.com' },
 };
 
-module.exports = { periodsFor, PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };
+module.exports = { WILTON_REV: WPS_CALENDAR.rev, periodsFor, PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };

@@ -1222,7 +1222,7 @@ function schoolData() {
     if (!raw && file === SCHOOL_FILE) raw = seedSchool();
     schoolCache = { key, data: school.normalize(raw) };
     // Saved before Advisory moved to Thursdays: keep the converted copy.
-    if (raw?.school?.name === 'Wilton High School' && !(raw.school.wiltonRev >= 2) && file === SCHOOL_FILE) {
+    if (raw?.school?.name === 'Wilton High School' && !(raw.school.wiltonRev >= school.WILTON_REV) && file === SCHOOL_FILE) {
       try { writeSchool(schoolCache.data); schoolCache.key = `${file}:${fs.statSync(file).mtimeMs}`; } catch { /* read-only */ }
     }
   }

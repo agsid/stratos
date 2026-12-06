@@ -10,6 +10,9 @@ Settings › About, and after it updates itself it tells you what changed.
 - Wilton High School: Advisory is every Thursday, whatever the letter day (the blocks get
   shorter that day). Regular C days have normal block times. Saved schedules are updated,
   and an Advisory course from PowerSchool shows up as Thursday's Advisory.
+- Wilton's 2026-27 district calendar is built in: every day with no school (holidays, recesses,
+  professional learning days), the WHS shortened days (out at 12:35) and the last day,
+  June 11. Letter days skip the days off. Your own days off stay.
 
 ## 1.3.0
 - Calendar: add your Google Calendar (its secret iCal link) or any .ics / webcal link, and
