@@ -863,7 +863,7 @@ function snapshot() {
   return {
     tabs: order.map((id) => {
       const t = tabs.get(id);
-      return { id, title: t.title, url: t.url === NEWTAB ? '' : t.url, favicon: t.favicon || (t.pinned && !t.view ? faviconFor(t.url) : null), wsId: t.wsId, pinned: t.pinned, pinTitle: t.pinned ? t.pinTitle || null : null, loading: t.loading, audible: t.audible, muted: t.muted, hadMedia: !!t.hadMedia && !!t.view, discarded: !t.view, groupId: t.groupId || null, splitWith: splitMate(t)?.id ?? null };
+      return { id, title: t.title, url: t.url === NEWTAB ? '' : t.url, favicon: t.favicon || (t.pinned && !t.view ? cachedFavicon(t.url) : null), wsId: t.wsId, pinned: t.pinned, pinTitle: t.pinned ? t.pinTitle || null : null, loading: t.loading, audible: t.audible, muted: t.muted, hadMedia: !!t.hadMedia && !!t.view, discarded: !t.view, groupId: t.groupId || null, splitWith: splitMate(t)?.id ?? null };
     }),
     activeId, activeWs, workspaces,
     sidebar: settings.sidebar, search: settings.search, searchEngines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])),
@@ -1105,6 +1105,16 @@ function siteNamed(text) {
     } catch { /* skip */ }
   }
   return null;
+}
+// faviconFor, remembered for a minute (the sidebar asks on every update).
+const favCache = new Map();
+function cachedFavicon(u) {
+  const hit = favCache.get(u);
+  if (hit && Date.now() - hit.at < 60000) return hit.v;
+  const v = faviconFor(u);
+  favCache.set(u, { v, at: Date.now() });
+  if (favCache.size > 200) favCache.delete(favCache.keys().next().value);
+  return v;
 }
 // Search suggestions as rows: a suggestion that names a site you've been to gets its icon.
 async function suggestRows(q) {
