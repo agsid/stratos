@@ -102,11 +102,11 @@ body.right #sidebar { left: auto; right: var(--m); }
 /* ------------------------------------------------------------ url bar */
 .urlwrap {
   position: relative; display: flex; align-items: center; gap: 4px; flex: none;
-  background: rgba(255, 255, 255, .07); border-radius: 999px; padding: 3px 5px; height: 38px;
+  background: rgba(255, 255, 255, .07); border-radius: 12px; padding: 3px 5px; height: 38px;
   border: 1px solid rgba(255, 255, 255, .06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
   transition: background .15s, border-color .15s, box-shadow .2s, transform .4s var(--spring);
 }
-.urlwrap > button, .urlwrap .shield { border-radius: 999px; }
+.urlwrap > button, .urlwrap .shield { border-radius: 9px; }
 .urlwrap:focus-within {
   background: rgba(0, 0, 0, .35); border-color: color-mix(in srgb, var(--accent) 70%, transparent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); transform: scale(1.02);
@@ -114,12 +114,12 @@ body.right #sidebar { left: auto; right: var(--m); }
 #url { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--fg); font: inherit; padding: 0 6px 0 2px; user-select: text; }
 #url::placeholder { color: var(--muted); }
 #url::selection { background: color-mix(in srgb, var(--accent) 55%, transparent); }
-.shield { display: flex; align-items: center; gap: 3px; height: 30px; padding: 0 7px; border-radius: 8px; color: #f6a35b; font-weight: 600; font-size: 11px; transition: transform .35s var(--bounce); }
-.shield svg { fill: currentColor; fill-opacity: .25; }
-.shield:hover { background: var(--hover); }
+.shield { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 7px; border-radius: 9px; color: var(--muted); font-weight: 600; font-size: 11px; font-variant-numeric: tabular-nums; transition: transform .35s var(--bounce), color .15s; }
+.shield svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.shield:hover { background: var(--hover); color: var(--fg); }
 .shield:active { transform: scale(.88); }
-.shield.off { color: var(--muted); }
-.shield.off svg { fill-opacity: 0; }
+.shield.off { opacity: .45; }
+.shield.off svg { stroke-dasharray: 3 2.4; }
 .shield.bump svg { animation: bump .5s var(--spring); }
 @keyframes bump { 30% { transform: scale(1.18) rotate(-5deg); } }
 .devbadge {
@@ -426,7 +426,7 @@ body.top .trow.r2 { top: 48px; }
 body.top .trow.r1 > * { -webkit-app-region: no-drag; }
 body.top .trow .winctl { padding: 0 6px; }
 /* tabs in a row: they share the width, and scroll sideways when there are many */
-body.top #tabs { flex: 1 1 auto; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; gap: 4px; padding: 0; min-width: 0; }
+body.top #tabs { flex: 0 1 auto; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; gap: 4px; padding: 0; min-width: 0; }
 body.top #tabs .tab { flex: 1 1 180px; min-width: 64px; max-width: 220px; height: 34px; }
 body.top #tabs .tab.split { flex-basis: 300px; max-width: 380px; }
 body.top #tabs .tab:hover { transform: translateY(-1px); }
@@ -440,7 +440,8 @@ body.top #tabs .ghead.collapsed .gcaret { transform: rotate(180deg); }
 body.top #tabs .tab.drop-before::before, body.top #tabs .tab.drop-after::after { top: 6px; bottom: 6px; width: 2px; height: auto; left: auto; right: auto; }
 body.top #tabs .tab.drop-before::before { left: -3px; }
 body.top #tabs .tab.drop-after::after { right: -3px; }
-body.top #newtab { width: 34px; height: 34px; padding: 0; justify-content: center; flex: none; }
+body.top #newtab { width: 34px; height: 34px; padding: 0; justify-content: center; flex: none; margin-right: auto; }
+/* + sits right after the last tab; the rest of the row is empty space for dragging the window */
 body.top #newtab span, body.top #newtab .label { display: none; }
 /* essentials as a bookmarks bar: icon + name chips in their own row under the toolbar */
 body.top .trow.r3 { top: 90px; height: 30px; }
