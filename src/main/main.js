@@ -2339,7 +2339,7 @@ if (!app.requestSingleInstanceLock()) {
       // the app's own icons (tab favicons for the new tab page and Settings), nothing else
       if (hostname === 'assets') {
         const name = new URL(req.url).pathname.slice(1);
-        if (['icon.png', 'gear.svg'].includes(name)) return net.fetch(pathToFileURL(path.join(SRC, 'assets', name)).toString());
+        if (['icon.png', 'gear.svg', 'logo.svg'].includes(name)) return net.fetch(pathToFileURL(path.join(SRC, 'assets', name)).toString());
       }
       return new Response('Not found', { status: 404 });
     };

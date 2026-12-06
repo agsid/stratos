@@ -1,6 +1,6 @@
 :root {
   --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
-  --drift: linear-gradient(90deg, #a78bfa, #f472b6 55%, #fb923c);
+  --drift: linear-gradient(90deg, #5DCAA5, #85B7EB 55%, #378ADD); /* Stratos' three layers */
   --ink: #f3f2f8;
   --dim: rgba(243, 242, 248, .5);
 }
@@ -288,5 +288,5 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* ---- moods ---- */
 .hop .eyt { animation: hop .9s var(--spring) 2; }
 @keyframes hop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px) scale(1.06, .96); } 55% { transform: translateY(0) scale(.96, 1.04); } }
-.zz { display: inline-block; font-style: normal; font-size: 9px; margin-left: 3px; color: var(--dim); animation: zz 2.4s ease-in-out infinite; }
-@keyframes zz { 0% { opacity: 0; transform: translate(0, 2px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -6px); } }
+.zz { display: inline-block; font-style: normal; font-size: 9px; margin-left: 3px; color: var(--dim); animation: zz 2.4s ease-in-out 3 forwards; }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 2px); } 50% { opacity: 1; } 100% { opacity: .8; transform: translate(3px, -4px); } }

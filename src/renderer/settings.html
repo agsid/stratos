@@ -102,6 +102,10 @@
 
     /* swatches */
     .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
+    .brand img { width: 64px; height: auto; }
+    .brand h2 { margin: 0; }
+    .brand b { font-size: 13px; font-weight: 600; color: #85B7EB; letter-spacing: .3px; }
     .grads { display: flex; flex-wrap: wrap; gap: 8px; }
     .gsw { height: 32px; min-width: 76px; padding: 0 12px; border: 0; border-radius: 999px; color: #fff; font: 600 12px/1 "Inter", system-ui, sans-serif; cursor: pointer;
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); text-shadow: 0 1px 2px rgba(0,0,0,.45); transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .15s; }
@@ -531,7 +535,7 @@
     </section>
 
     <section id="about">
-      <h2>About Stratos</h2>
+      <div class="brand"><img src="stratos://assets/logo.svg" alt=""><div><h2>About Stratos</h2><b>Calm interface. Layered protection.</b></div></div>
       <p class="sub" id="version"></p>
       <div class="card news" id="newsCard" hidden>
         <div class="news-head"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3v4M17 5h4"/></svg>What's new in <span id="newsVer"></span></div>

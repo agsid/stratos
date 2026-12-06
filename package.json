@@ -1,7 +1,7 @@
 {
   "name": "stratos",
-  "version": "1.1.0",
-  "description": "Stratos: a calm, private browser for kids and students",
+  "version": "1.1.1",
+  "description": "Stratos: calm interface, layered protection. A private browser for kids and students.",
   "main": "src/main/main.js",
   "scripts": {
     "build:ui": "esbuild src/renderer/island/island.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outfile=src/renderer/island/island.bundle.js",

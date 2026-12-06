@@ -3,9 +3,17 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.1.1
+
+- New look: the Stratos logo, three calm layers in teal and blue. "Calm interface. Layered
+  protection."
+- Much lighter when you're not doing anything: the buddy used to redraw itself sixty times a
+  second even when it was sitting still, which kept the graphics chip busy (about 40% of a CPU
+  core). Now it rests until it blinks or your cursor moves, and Stratos idles at a few percent.
+
 ## 1.1.0
 
-- Drift is now **Stratos**. Your tabs, history, passwords and settings come along.
+- Drift is now Stratos. Your tabs, history, passwords and settings come along.
 - A friendly setup the first time you open Stratos: bring over your stuff from other
   browsers, pick colors and where tabs go, and meet your buddy. Run it again from Settings › About.
 - Background gradients like Zen: Soft (follows each workspace's color), Aurora, Sunset, Ocean,

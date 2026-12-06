@@ -353,15 +353,30 @@ export function EyeTracker({
         t.x += t.vx * dt;
         t.y += t.vy * dt;
       }
+      /* Stratos: park once the face has arrived and no blink is
+         under way, and wake for the next blink (or the pointer).
+         A loop that never stops redraws the island sixty times a
+         second for nothing, which kept a GPU core busy. */
+      const settled = Math.abs(t.tx - t.x) < 0.002 && Math.abs(t.ty - t.y) < 0.002
+        && Math.abs(t.vx) < 0.001 && Math.abs(t.vy) < 0.001 && now - blink > 170;
+      if (settled) {
+        t.x = t.tx; t.y = t.ty; t.vx = 0; t.vy = 0;
+        draw(now);
+        raf = 0; prev = 0;
+        window.clearTimeout(wake);
+        wake = window.setTimeout(resume, Math.max(16, nextBlink - performance.now()));
+        return;
+      }
       draw(now);
       raf = requestAnimationFrame(tick);
     };
+    let wake = 0;
     raf = requestAnimationFrame(tick);
     const resume = () => { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(tick); };
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; resume(); });
     io.observe(el);
     document.addEventListener('visibilitychange', resume);
-    const unwatch = () => { io.disconnect(); document.removeEventListener('visibilitychange', resume); };
+    const unwatch = () => { io.disconnect(); document.removeEventListener('visibilitychange', resume); window.clearTimeout(wake); };
 
     /* ── the face goes where you are ──────────────────────────
        A spot out along the pointer's direction, further the
@@ -396,7 +411,7 @@ export function EyeTracker({
     const aim = (e) => aimAt(e.clientX, e.clientY, external);
     /* Stratos: the pointer over the page, relayed by the browser */
     const relayed = (e) => { if (e.detail) aimAt(e.detail.x, e.detail.y, true); else rest(); };
-    const rest = () => { t.tx = 0; t.ty = 0; };
+    const rest = () => { t.tx = 0; t.ty = 0; resume(); };
 
     /* ── idle: straight ahead, and now and then a glance ──────
        Every 5 seconds it looks off in a random direction,
@@ -408,6 +423,7 @@ export function EyeTracker({
         const far = 0.45 + Math.random() * 0.25;
         t.tx = Math.cos(a) * far;
         t.ty = Math.sin(a) * far;
+        resume();
         glance = window.setTimeout(() => {
           rest();
           glance = window.setTimeout(look, 5000 - 900);
