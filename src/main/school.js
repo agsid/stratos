@@ -95,7 +95,7 @@ const WPS_CALENDAR = {
 
 // The known real week (the letters run backwards and skip around, so later dates are
 // worked out from these and can be corrected with "Today is…").
-const WILTON_DAYMAP = { '2026-11-16': 'B', '2026-11-17': 'A', '2026-11-18': 'D', '2026-11-19': 'C', '2026-11-20': 'B' };
+const WILTON_DAYMAP = { '2026-11-16': 'B', '2026-11-17': 'A', '2026-11-18': 'D', '2026-11-19': 'C', '2026-11-20': 'B', '2026-12-07': 'B' };
 
 function wilton() {
   const letters = ['A', 'B', 'C', 'D'];
@@ -162,7 +162,9 @@ function addWpsCalendar(d, base) {
   const shortDays = [...new Set([...(d.school.shortDays || []), ...WPS_CALENDAR.shortDays])].sort();
   const schedules = { ...d.school.schedules };
   for (const [k, v] of Object.entries(base.school.schedules)) if (k.startsWith('short')) schedules[k] = v;
-  return { ...d, school: { ...d.school, daysOff, shortDays, schedules, yearEnd: d.school.yearEnd || WPS_CALENDAR.yearEnd, wiltonRev: WPS_CALENDAR.rev } };
+  // Known letter days (confirmed by students) join any you've set with "Today is…".
+  const dayMap = { ...base.school.dayMap, ...(d.school.dayMap || {}) };
+  return { ...d, school: { ...d.school, daysOff, shortDays, schedules, dayMap, yearEnd: d.school.yearEnd || WPS_CALENDAR.yearEnd, wiltonRev: WPS_CALENDAR.rev } };
 }
 
 function normalize(data) {
