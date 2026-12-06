@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Focus time</title>
+  <link rel="icon" href="stratos://assets/icon.png">
+  <style>
+    :root { --bg: #11131b; --fg: #ecebf2; --muted: rgba(236,235,242,.6); --line: rgba(255,255,255,.08); --c: #85B7EB; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font: 15px/1.5 "Inter", system-ui, sans-serif; color: var(--fg); display: grid; place-items: center;
+      background: radial-gradient(700px 460px at 50% 0%, color-mix(in srgb, var(--c) 26%, transparent), transparent 70%), var(--bg);
+    }
+    .card { width: min(440px, 88vw); text-align: center; padding: 34px 30px 28px; border-radius: 24px; background: rgba(255,255,255,.04); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+    .ring { width: 116px; height: 116px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; position: relative;
+      background: conic-gradient(var(--c) calc(var(--p, 1) * 360deg), rgba(255,255,255,.07) 0); }
+    .ring::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--bg); }
+    .ring b { position: relative; font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+    h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.3px; }
+    p { color: var(--muted); margin: 0 0 22px; }
+    p b { color: var(--fg); font-weight: 600; }
+    .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    button { height: 42px; padding: 0 20px; border-radius: 999px; border: 0; font: 650 14px/1 "Inter", system-ui, sans-serif; color: var(--fg); background: rgba(255,255,255,.08); cursor: pointer; transition: transform .2s, background .15s; }
+    button:hover { background: rgba(255,255,255,.13); transform: translateY(-1px); }
+    button.go { background: var(--c); color: #0b1020; }
+    small { display: block; margin-top: 18px; color: var(--muted); font-size: 12.5px; }
+    @media (prefers-reduced-motion: no-preference) { .card { animation: up .5s cubic-bezier(.2,.9,.3,1.2) both; } @keyframes up { from { opacity: 0; transform: translateY(12px) scale(.97); } } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="ring" id="ring"><b id="left">--:--</b></div>
+    <h1 id="title">Focus time</h1>
+    <p id="why"><b id="site"></b> is paused while you focus.</p>
+    <div class="btns">
+      <button class="go" id="back">Back to work</button>
+      <button id="brk" hidden>5 minutes</button>
+    </div>
+    <small id="tip">You can change which sites pause in Settings › School.</small>
+  </div>
+  <script>
+    const api = window.stratosFocus;
+    const target = new URLSearchParams(location.search).get('u') || '';
+    let host = '';
+    try { host = new URL(target).hostname.replace(/^www\./, ''); } catch { /* bad link */ }
+    document.getElementById('site').textContent = host || 'This site';
+    document.getElementById('back').onclick = () => api.leave();
+    document.getElementById('brk').onclick = () => api.takeBreak(target);
+    let until = 0;
+    let span = 0;
+    const tick = () => {
+      const left = Math.max(0, until - Date.now());
+      const m = Math.floor(left / 60000);
+      const s = Math.floor((left % 60000) / 1000);
+      document.getElementById('left').textContent = m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}:${String(s).padStart(2, '0')}`;
+      document.getElementById('ring').style.setProperty('--p', span ? left / span : 1);
+      // Focus over: go where you were headed.
+      if (until && left <= 0 && /^https?:/.test(target)) location.replace(target);
+    };
+    api.info().then((i) => {
+      const f = i?.focus;
+      if (!f) { if (/^https?:/.test(target)) location.replace(target); return; }
+      until = f.until;
+      span = Math.max(60000, f.span || until - Date.now());
+      if (f.why === 'class') {
+        document.getElementById('title').textContent = `${f.name} is on`;
+        if (f.color) document.documentElement.style.setProperty('--c', f.color);
+      }
+      document.getElementById('brk').hidden = !i.breaks;
+      tick();
+      setInterval(tick, 1000);
+    });
+  </script>
+</body>
+</html>

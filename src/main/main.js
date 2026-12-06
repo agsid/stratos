@@ -124,6 +124,8 @@ let settings = {
   // performance / dev
   unloadAfter: 30, devRing: true, suggestions: true, islandMedia: true,
   school: false, schoolSource: 'wilton', schoolIsland: true,
+  focusClass: false, focusBreaks: true, classSpaces: false,
+  focusSites: ['tiktok.com', 'instagram.com', 'snapchat.com', 'x.com', 'twitter.com', 'facebook.com', 'reddit.com', 'twitch.tv', 'netflix.com', 'discord.com', 'roblox.com', 'pinterest.com'],
   passwordsOffer: true, islandBuddy: true, breakEvery: 40,
   buddyShape: 'Ball', buddyEyes: 'Slant', buddyColor: '#f3f2f8', buddyGlow: true,
 };
@@ -139,6 +141,8 @@ const SCHEMA = {
   blockAds: isBool, blockCookies: isBool, stripParams: isBool, gpc: isBool,
   unloadAfter: oneOf(0, 10, 30, 60, 120), devRing: isBool, suggestions: isBool, islandMedia: isBool,
   school: isBool, schoolSource: oneOf('app', 'wilton'), schoolIsland: isBool, passwordsOffer: isBool,
+  focusClass: isBool, focusBreaks: isBool, classSpaces: isBool,
+  focusSites: (v) => Array.isArray(v) && v.length <= 100 && v.every((h) => typeof h === 'string' && /^[a-z0-9.-]{3,80}$/.test(h)),
   islandBuddy: isBool, breakEvery: oneOf(0, 20, 30, 40, 60),
   buddyShape: oneOf('Ball', 'Cube', 'Pill', 'Hexagon', 'Hex flat'), buddyEyes: oneOf('Slant', 'Dots', 'Squares', 'Sleepy', 'Tall'),
   buddyColor: isColor, buddyGlow: isBool,
@@ -276,6 +280,7 @@ function setupPrivacy(ses) {
   ses.webRequest.onBeforeRequest((d, cb) => {
     if (!isWeb(d.url)) return cb({});
     if (d.resourceType === 'mainFrame') {
+      if (wcToTab.has(d.webContentsId) && focusBlocked(d.url)) return cb({ redirectURL: focusPage(d.url) });
       const clean = settings.stripParams ? stripTracking(d.url) : d.url;
       return cb(clean !== d.url ? { redirectURL: clean } : {});
     }
@@ -1279,7 +1284,173 @@ async function pushSchool() {
   await ensureIsland();
   island.webContents.send('school', out && { ...out, pill: pill && { ...pill, at: Date.now() } });
 }
-setInterval(pushSchool, 15000);
+setInterval(() => { pushSchool(); schoolTick(); }, 15000);
+
+// ---------------------------------------------------------------- focus mode
+// While a focus session runs (the buddy's focus timer, or every class period when "Focus
+// during class" is on), distracting sites are paused: opening one shows a calm "focus time"
+// page instead. With breaks allowed, the page offers five minutes on that site.
+let focusUntil = 0;              // end of a focus timer session (ms)
+let focusLen = 0;                // its length (ms)
+const focusBreak = new Map();    // host -> break ends (ms)
+let focusWas = false;
+function focusInfo() {
+  const now = Date.now();
+  if (focusUntil > now) return { why: 'timer', until: focusUntil, span: focusLen || focusUntil - now };
+  if (settings.focusClass) {
+    const st = schoolState();
+    if (st?.state === 'in' && st.current?.kind === 'class') return { why: 'class', until: now + st.seconds * 1000, span: (st.current.end - st.current.start) * 60000, name: st.current.name, color: st.current.color };
+  }
+  return null;
+}
+function focusBlocked(url) {
+  let host;
+  try { const x = new URL(url); if (!/^https?:$/.test(x.protocol)) return false; host = x.hostname.toLowerCase(); } catch { return false; }
+  if (!(settings.focusSites || []).some((h) => host === h || host.endsWith(`.${h}`))) return false;
+  if ((focusBreak.get(host) || 0) > Date.now()) return false;
+  return !!focusInfo();
+}
+const focusPage = (url) => `stratos://focus/?u=${encodeURIComponent(url)}`;
+// When focus starts, tabs already on a paused site move to the focus page.
+function focusCheck() {
+  const on = !!focusInfo();
+  if (on && !focusWas) {
+    for (const t of tabs.values()) {
+      const wc = t.view?.webContents;
+      if (wc && !wc.isDestroyed() && focusBlocked(wc.getURL())) wc.loadURL(focusPage(wc.getURL()));
+    }
+  }
+  focusWas = on;
+}
+function startFocus(minutes) {
+  const m = Math.max(0, Math.min(180, Number(minutes) || 0));
+  focusUntil = m ? Date.now() + m * 60000 : 0;
+  focusLen = m * 60000;
+  if (island && !island.webContents.isDestroyed()) island.webContents.send('focus', focusUntil, m * 60000);
+  else if (m) ensureIsland().then(() => island?.webContents.send('focus', focusUntil, m * 60000));
+  focusCheck();
+}
+setInterval(focusCheck, 5000);
+
+// ---------------------------------------------------------------- class workspaces
+// With "Class spaces" on, each class gets a workspace (its tabs are kept there), and Stratos
+// switches to it when the class starts. When school is over it goes back to where you were.
+let lastClassKey = null;
+let homeWs = null;
+function classSpaceFor(key, name, color) {
+  let ws = workspaces.find((w) => w.classKey === key);
+  if (!ws) {
+    ws = { id: `w${Date.now()}`, name: name.slice(0, 40), icon: '📚', color: isColor(color) ? color : WS_COLORS[workspaces.length % WS_COLORS.length], classKey: key };
+    workspaces.push(ws);
+  } else if (ws.name !== name && !ws.renamed) ws.name = name.slice(0, 40);
+  return ws;
+}
+function schoolTick() {
+  if (!settings.school || !settings.classSpaces || !win) { lastClassKey = null; return; }
+  const st = schoolState();
+  const cur = st?.state === 'in' && st.current?.classKey && st.current.kind === 'class' ? st.current : null;
+  const key = cur ? cur.classKey : null;
+  if (key === lastClassKey) return;
+  const prev = lastClassKey;
+  lastClassKey = key;
+  if (cur) {
+    const name = cur.name.replace(/\s*\((1|2)\/2\)$/, '');
+    const ws = classSpaceFor(key, name, cur.color);
+    if (activeWs === ws.id) { push(); save(); return; }
+    const from = activeWs;
+    if (!workspaces.find((w) => w.id === from)?.classKey) homeWs = from;
+    switchWorkspace(ws.id);
+    push(); save();
+    toast({ type: 'info', title: `${name} started`, description: 'Switched to its tabs.', button: { title: 'Go back', onClick: () => { if (workspaces.find((w) => w.id === from)) switchWorkspace(from); } } });
+  } else if (prev && st && ['after', 'off'].includes(st.state) && homeWs && workspaces.find((w) => w.id === homeWs)) {
+    // School's out: back to the space you had before the first class.
+    if (workspaces.find((w) => w.id === activeWs)?.classKey) switchWorkspace(homeWs);
+    homeWs = null;
+  }
+}
+
+// ---------------------------------------------------------------- PowerSchool import
+// Setup (or Settings › School) opens your school's PowerSchool in a tab. After you sign in,
+// Stratos looks for the class list on the pages you open (it goes to My Schedule itself
+// once) and reads the table: blocks, course names, teachers, rooms and dates. Nothing leaves
+// this computer.
+const PS_EXTRACT = `(() => {
+  const RE = /([0-9]+[xy](?:-[0-9]+[xy])?|ADV)\\([A-Z,\\-]+\\)/;
+  const docs = [document];
+  for (const f of document.querySelectorAll('iframe')) { try { if (f.contentDocument) docs.push(f.contentDocument); } catch {} }
+  let best = null, score = 0;
+  for (const d of docs) for (const t of d.querySelectorAll('table')) {
+    const rows = [...t.rows].map((r) => [...r.cells].map((c) => c.innerText));
+    const n = rows.filter((r) => r.some((c) => RE.test(c))).length;
+    if (n > score) { score = n; best = rows; }
+  }
+  return { rows: best || [], path: location.pathname };
+})()`;
+let psImport = null; // { tabId, host, until, notify, triedSchedule, timer }
+function powerSchoolHost(input) {
+  let h = String(input || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
+  if (h && !/^[a-z0-9.-]+$/.test(h)) return null;
+  if (h && !h.includes('.')) h = `${h}.powerschool.com`;
+  if (h) return h;
+  // From history: a PowerSchool site you've been to.
+  for (const x of history) {
+    try { const u = new URL(x.url); if (/powerschool\.com$/i.test(u.hostname) || u.pathname.startsWith('/guardian/')) return u.hostname; } catch { /* skip */ }
+  }
+  return null;
+}
+function stopPowerSchoolImport() {
+  if (!psImport) return;
+  clearInterval(psImport.timer);
+  psImport = null;
+}
+function startPowerSchoolImport(input, notifyWc) {
+  const host = powerSchoolHost(input);
+  if (!host) return { error: 'host' };
+  stopPowerSchoolImport();
+  const t = createTab({ url: `https://${host}/public/`, index: nextIndex() });
+  ensureView(t);
+  psImport = { tabId: t.id, host, until: Date.now() + 20 * 60000, notify: notifyWc, triedSchedule: false, timer: setInterval(checkPowerSchool, 3000) };
+  toast({ type: 'info', title: 'Sign in to PowerSchool', description: 'Stratos will read your class list once you are in.' });
+  return { ok: true, host };
+}
+async function checkPowerSchool() {
+  const imp = psImport;
+  if (!imp) return;
+  const t = tabs.get(imp.tabId);
+  const wc = t?.view?.webContents;
+  if (!wc || wc.isDestroyed() || Date.now() > imp.until) { stopPowerSchoolImport(); return; }
+  let host;
+  try { host = new URL(wc.getURL()).hostname; } catch { return; }
+  if (host !== imp.host || wc.isLoading()) return;
+  let res;
+  try { res = await wc.executeJavaScript(PS_EXTRACT); } catch { return; }
+  if (psImport !== imp) return;
+  const courses = school.parsePowerSchool(res?.rows || []);
+  if (courses.length >= 2) {
+    stopPowerSchoolImport();
+    const data = school.fromCourses(courses, schoolData());
+    writeSchool(data);
+    settings.school = true;
+    save(); push(); pushSchool();
+    const n = data.classes.filter((c) => c.imported).length;
+    toast({ type: 'success', title: `Got your ${n} classes`, description: 'Your schedule is set. Check it on the new tab page.' });
+    const notify = imp.notify;
+    if (notify && !notify.isDestroyed()) {
+      notify.send('school-imported', { classes: n });
+      const back = wcToTab.get(notify.id);
+      if (back) activate(back.id);
+    }
+    return;
+  }
+  // Signed in (on a /guardian/ page) but no class list here: open My Schedule once.
+  if (!imp.triedSchedule && /^\/guardian\//.test(res?.path || '')) {
+    imp.triedSchedule = true;
+    wc.loadURL(`https://${imp.host}/guardian/myschedule.html`);
+    setTimeout(() => {
+      if (psImport === imp) toast({ type: 'info', title: 'Open your class list', description: 'In PowerSchool, open My Schedule and pick the list view. Stratos reads it from there.' });
+    }, 8000);
+  }
+}
 
 // ---------------------------------------------------------------- bookmarks (imported)
 const BOOKMARKS_FILE = path.join(USER, 'bookmarks.json');
@@ -2457,6 +2628,37 @@ function setupIpc() {
     if (url) e.sender.loadURL(url);
   });
 
+  // Focus page (stratos://focus): what's on, and a short break on the paused site.
+  const fromFocus = (e) => /^stratos:\/\/focus(\/|$)/.test(e.sender.getURL());
+  ipcMain.handle('focus:info', (e) => {
+    if (!fromFocus(e)) return null;
+    const f = focusInfo();
+    return { focus: f, breaks: settings.focusBreaks };
+  });
+  ipcMain.on('focus:break', (e, url) => {
+    if (!fromFocus(e) || !settings.focusBreaks || typeof url !== 'string') return;
+    let host;
+    try { const x = new URL(url); if (!/^https?:$/.test(x.protocol)) return; host = x.hostname.toLowerCase(); } catch { return; }
+    focusBreak.set(host, Date.now() + 5 * 60000);
+    e.sender.loadURL(url);
+  });
+  ipcMain.on('focus:leave', (e) => {
+    if (!fromFocus(e)) return;
+    if (e.sender.canGoBack()) e.sender.goBack(); else e.sender.loadURL(NEWTAB);
+  });
+  // Starting or stopping a focus session: the buddy's timer, Settings or the new tab page.
+  ipcMain.on('island:focus', (e, end) => {
+    if (!fromIsland(e)) return;
+    const v = Number(end) > Date.now() ? Number(end) : 0;
+    if (v !== focusUntil) { focusLen = v ? v - Date.now() : 0; focusUntil = v; }
+    focusCheck();
+  });
+  ipcMain.on('settings:focus', (e, m) => { if (fromSettings(e)) startFocus(m); });
+  ipcMain.handle('settings:focusState', (e) => (fromSettings(e) ? { until: focusUntil > Date.now() ? focusUntil : 0, now: focusInfo() } : null));
+  // PowerSchool import, from setup or Settings › School.
+  ipcMain.handle('settings:schoolImport', (e, host) => (fromSettings(e) ? startPowerSchoolImport(host, e.sender) : null));
+  ipcMain.handle('settings:schoolGuess', (e) => (fromSettings(e) ? powerSchoolHost('') : null));
+
   // School schedule (settings page).
   ipcMain.handle('settings:school', (e) => (fromSettings(e) ? schoolInfo() : null));
   ipcMain.handle('settings:schoolEdit', (e, a) => (fromSettings(e) && a && typeof a === 'object' && schoolEdit(a) ? schoolInfo() : null));
@@ -2583,6 +2785,7 @@ if (!app.requestSingleInstanceLock()) {
       if (hostname === 'settings') return net.fetch(pathToFileURL(page('settings.html')).toString());
       if (hostname === 'welcome') return net.fetch(pathToFileURL(page('welcome.html')).toString());
       if (hostname === 'features') return net.fetch(pathToFileURL(page('features.html')).toString());
+      if (hostname === 'focus') return net.fetch(pathToFileURL(page('focus.html')).toString());
       // the app's own icons (tab favicons for the new tab page and Settings), nothing else
       if (hostname === 'assets') {
         const name = new URL(req.url).pathname.slice(1);

@@ -46,6 +46,19 @@ if (location.href.startsWith('stratos://welcome')) {
     importFrom: (id, what) => ipcRenderer.invoke('settings:import', id, what),
     welcome: () => ipcRenderer.send('settings:welcome'),
     done: () => ipcRenderer.send('settings:welcomeDone'),
+    school: () => ipcRenderer.invoke('settings:school'),
+    schoolImport: (host) => ipcRenderer.invoke('settings:schoolImport', String(host || '')),
+    schoolGuess: () => ipcRenderer.invoke('settings:schoolGuess'),
+    onSchoolImported: (fn) => ipcRenderer.on('school-imported', (_e, d) => fn(d)),
+  });
+}
+
+// The "focus time" page shown instead of a paused site.
+if (location.href.startsWith('stratos://focus')) {
+  contextBridge.exposeInMainWorld('stratosFocus', {
+    info: () => ipcRenderer.invoke('focus:info'),
+    takeBreak: (url) => ipcRenderer.send('focus:break', String(url || '')),
+    leave: () => ipcRenderer.send('focus:leave'),
   });
 }
 
@@ -79,6 +92,11 @@ if (location.href.startsWith('stratos://settings')) {
     passwordDelete: (id) => ipcRenderer.invoke('settings:passwordDelete', id),
     passwordsImport: () => ipcRenderer.invoke('settings:passwordsImport'),
     passwordsExport: () => ipcRenderer.invoke('settings:passwordsExport'),
+    focus: (minutes) => ipcRenderer.send('settings:focus', Number(minutes) || 0),
+    focusState: () => ipcRenderer.invoke('settings:focusState'),
+    schoolImport: (host) => ipcRenderer.invoke('settings:schoolImport', String(host || '')),
+    schoolGuess: () => ipcRenderer.invoke('settings:schoolGuess'),
+    onSchoolImported: (fn) => ipcRenderer.on('school-imported', (_e, d) => fn(d)),
   });
 }
 

@@ -285,9 +285,14 @@ function App() {
     api.onConfig((c) => setCfg(c));
     api.onToast((t) => { showNote(t); if (t.type === 'success') cheer(t.duration ?? (t.button ? 6000 : 3500)); });
     api.onDev(setDev);
+    // a focus session started from Settings or the new tab page runs the same timer
+    api.onFocus?.((end, len) => { setTimerLen(len); setTimerEnd(end); setNow(Date.now()); });
     // the pointer over the page, relayed by the browser, for the buddy's eyes
     api.onPointer((x, y) => window.dispatchEvent(new CustomEvent('drift-pointer', { detail: x == null ? null : { x, y } })));
   }, []);
+
+  // The browser pauses distracting sites while the focus timer runs.
+  useEffect(() => { api.focus?.(timerEnd); }, [timerEnd]);
 
   // one clock for the time, the countdowns and the focus timer
   useEffect(() => {

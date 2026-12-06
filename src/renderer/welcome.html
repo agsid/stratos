@@ -113,6 +113,13 @@
     .pchip { height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: rgba(255,255,255,.07); color: var(--fg); font: 600 12.5px/1 "Inter", system-ui, sans-serif; cursor: pointer; transition: transform .3s var(--spring), background .15s; }
     .pchip:hover { background: rgba(255,255,255,.12); }
     .pchip.on { background: var(--accent); color: #fff; }
+    .toggle small, .ps small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; margin-top: 2px; }
+    .ps { padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin-bottom: 16px; }
+    .psrow { display: flex; gap: 8px; margin-top: 10px; }
+    .psrow input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--fg); font: inherit; font-size: 13.5px; outline: none; }
+    .psrow input:focus { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+    .psrow .btn { height: 40px; padding: 0 18px; font-size: 13px; }
+    .ps.done { border-color: color-mix(in srgb, #5DCAA5 60%, transparent); }
     .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin-bottom: 16px; }
     .switch { position: relative; width: 42px; height: 24px; flex: none; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -147,6 +154,22 @@
       <h2>Bring your stuff</h2>
       <p class="sub">History, bookmarks and saved passwords from other browsers on this computer. Passwords go straight into Stratos' password list, locked with your computer's keyring.</p>
       <div class="scroll" id="imp"></div>
+      <div class="foot"><div class="dots"></div><button class="btn" data-back>Back</button><button class="btn go" data-next>Next</button></div>
+    </section>
+
+    <section class="step" data-step="school">
+      <h2>School</h2>
+      <p class="sub">Your classes on the new tab page, a countdown to the bell, and help staying focused. Stratos reads your schedule from PowerSchool; it never leaves this computer.</p>
+      <div class="scroll">
+        <div class="toggle"><b>Show my school schedule</b><label class="switch"><input type="checkbox" id="schOn"><span></span></label></div>
+        <div class="ps">
+          <b>Get my classes from PowerSchool</b>
+          <small id="psNote">Sign in when the PowerSchool tab opens. Stratos fills in your classes, teachers and rooms.</small>
+          <div class="psrow"><input id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false"><button class="btn go" id="psGo">Get my classes</button></div>
+        </div>
+        <div class="toggle"><div><b>Class spaces</b><small>Each class gets its own tabs, and Stratos switches when the class starts.</small></div><label class="switch"><input type="checkbox" id="spOn"><span></span></label></div>
+        <div class="toggle"><div><b>Focus during class</b><small>Distracting sites pause while a class is on.</small></div><label class="switch"><input type="checkbox" id="fcOn"><span></span></label></div>
+      </div>
       <div class="foot"><div class="dots"></div><button class="btn" data-back>Back</button><button class="btn go" data-next>Next</button></div>
     </section>
 
@@ -332,6 +355,9 @@
       sws($('#accent'), ACCENTS, ws.color, async (c) => { I = await api.ws({ action: 'update', id: ws.id, color: c }); paint(); });
       document.querySelectorAll('[data-lay]').forEach((b) => { b.classList.toggle('on', (s.tabsLayout || 'side') === b.dataset.lay); b.onclick = () => set('tabsLayout', b.dataset.lay); });
       $('#budOn').checked = !!s.islandBuddy;
+      $('#schOn').checked = !!s.school;
+      $('#spOn').checked = !!s.classSpaces;
+      $('#fcOn').checked = !!s.focusClass;
       $('#shapes').replaceChildren(...SHAPES.map((k) => { const b = el('button', `pchip${s.buddyShape === k ? ' on' : ''}`, k); b.onclick = () => set('buddyShape', k); return b; }));
       sws($('#budColor'), BUDDY_COLORS, s.buddyColor, (c) => set('buddyColor', c));
       const body = $('#pvBody');
@@ -343,6 +369,20 @@
       $('.pv').style.opacity = s.islandBuddy ? 1 : 0.35;
     }
     $('#budOn').onchange = (e) => set('islandBuddy', e.target.checked);
+    $('#schOn').onchange = (e) => set('school', e.target.checked);
+    $('#spOn').onchange = (e) => set('classSpaces', e.target.checked);
+    $('#fcOn').onchange = (e) => set('focusClass', e.target.checked);
+    api.schoolGuess?.().then((h) => { if (h && !$('#psHost').value) $('#psHost').value = h; });
+    $('#psGo').onclick = async () => {
+      const r = await api.schoolImport($('#psHost').value);
+      if (r?.error === 'host') { $('#psNote').textContent = 'Type your school\'s PowerSchool address first, like yourschool.powerschool.com.'; $('#psHost').focus(); return; }
+      $('#psNote').textContent = 'Sign in in the PowerSchool tab. Stratos reads your class list as soon as it shows up, then brings you back here.';
+    };
+    api.onSchoolImported?.(async (d) => {
+      $('#psNote').textContent = `Got your ${d.classes} classes. You're set!`;
+      $('.ps').classList.add('done');
+      I = await api.get(); paint();
+    });
     (async () => { I = await api.get(); paint(); renderImport(); })();
   </script>
 </body>

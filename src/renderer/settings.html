@@ -140,6 +140,7 @@
     .ws .tag { font-size: 11px; color: var(--muted); }
 
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .subhead { font-size: 14px; font-weight: 650; margin: 22px 2px 10px; color: var(--muted); letter-spacing: .02em; }
     .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 20px; background: rgba(255,255,255,.07); font-size: 12.5px; }
     .chip button { border: 0; background: none; color: var(--muted); padding: 0 4px; }
     .empty { color: var(--muted); font-size: 13px; }
@@ -474,6 +475,36 @@
           <div class="label"><b>Countdown in the island</b><small>A small pill at the top of the page during class, when nothing is playing.</small></div>
           <label class="switch"><input type="checkbox" data-key="schoolIsland"><span></span></label>
         </div>
+        <div class="row" id="psRow">
+          <div class="label"><b>Get my classes from PowerSchool</b><small id="psNote">Sign in to PowerSchool and Stratos fills in your class names, teachers and rooms, including next semester's.</small></div>
+          <div style="display:flex;gap:8px;flex:none"><input class="field" id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false" style="width:220px"><button class="btn" id="psGo">Get classes</button></div>
+        </div>
+        <div class="row" id="spacesRow">
+          <div class="label"><b>Class spaces</b><small>Each class gets its own workspace for its tabs. When a class starts, Stratos switches to it; after school it goes back.</small></div>
+          <label class="switch"><input type="checkbox" data-key="classSpaces"><span></span></label>
+        </div>
+        <div class="row" id="focusClassRow">
+          <div class="label"><b>Focus during class</b><small>While a class is on, distracting sites are paused and show a calm "focus time" page instead.</small></div>
+          <label class="switch"><input type="checkbox" data-key="focusClass"><span></span></label>
+        </div>
+      </div>
+      <h3 class="subhead" id="focusHead">Focus</h3>
+      <div class="card" id="focusCard">
+        <div class="row">
+          <div class="label"><b>Focus now</b><small id="focusNow">Pause distracting sites for a while. The buddy shows the time left.</small></div>
+          <div class="seg" id="focusSeg"><button data-m="25">25 min</button><button data-m="50">50 min</button><button data-m="0">Stop</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Allow short breaks</b><small>The focus page offers five minutes on the site.</small></div>
+          <label class="switch"><input type="checkbox" data-key="focusBreaks"><span></span></label>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Paused sites</b><small>Their subdomains pause too.</small></div>
+          <div class="chips" id="focusSites"></div>
+          <div style="display:flex;gap:8px"><input class="field" id="focusAdd" placeholder="Add a site, like youtube.com" spellcheck="false" style="flex:1"><button class="btn" id="focusAddBtn">Add</button></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
         <div class="row" id="todayRow">
           <div class="label"><b>Today is…</b><small>If the letter day is wrong (snow day, assembly), set today's and the rest of the rotation follows.</small></div>
           <div class="seg" id="todaySeg"></div>
@@ -568,7 +599,7 @@
     const toast = (msg) => api.toast({ type: 'success', title: msg });
 
     async function set(key, value) {
-      if (await api.set(key, value)) { I.settings[key] = value; render(); }
+      if (await api.set(key, value)) { I.settings[key] = value; render(); if (key === 'focusSites' || key === 'school') renderFocus(); }
     }
 
     const GRADS = [
@@ -788,7 +819,9 @@
               : st.state === 'before' ? `Today is ${st.dayLabel} day. ${st.next.name} first.`
                 : st.nextDate ? `No class now. Next school day: ${new Date(`${st.nextDate}T00:00`).toLocaleDateString([], { weekday: 'long' })}${st.nextLabel ? ` (${st.nextLabel})` : ''}.` : 'No class now.';
       for (const id of ['#todayRow', '#classesRow', '#daysOffRow', '#resyncRow']) $(id).hidden = !on || !SC.editable;
+      for (const id of ['#psRow', '#spacesRow', '#focusClassRow']) $(id).hidden = !on;
       $('[data-key=schoolIsland]').closest('.row').hidden = !on;
+      renderFocus();
       if (!on || !SC.editable) return;
 
       const seg = $('#todaySeg');
@@ -827,6 +860,50 @@
         offs.append(row);
       });
     }
+    // PowerSchool import
+    api.schoolGuess?.().then((h) => { if (h && !$('#psHost').value) $('#psHost').value = h; });
+    $('#psGo').onclick = async () => {
+      const r = await api.schoolImport($('#psHost').value);
+      if (r?.error === 'host') { $('#psNote').textContent = 'Type your school\'s PowerSchool address first, like yourschool.powerschool.com.'; $('#psHost').focus(); return; }
+      $('#psNote').textContent = 'Sign in in the PowerSchool tab. Stratos reads your class list as soon as it shows up.';
+    };
+    api.onSchoolImported?.(async (d) => {
+      $('#psNote').textContent = `Got ${d.classes} classes from PowerSchool.`;
+      I = await api.get(); render(); renderSchool();
+    });
+    // Focus
+    const SITE_RE = /^[a-z0-9.-]{3,80}$/;
+    function renderFocus() {
+      const box = $('#focusSites');
+      box.replaceChildren();
+      for (const h of I.settings.focusSites || []) {
+        const c = el('span', 'chip', h);
+        const x = el('button', '', '×');
+        x.title = `Stop pausing ${h}`;
+        x.onclick = () => set('focusSites', I.settings.focusSites.filter((v) => v !== h));
+        c.append(x);
+        box.append(c);
+      }
+      api.focusState?.().then((f) => {
+        const left = f?.until ? Math.ceil((f.until - Date.now()) / 60000) : 0;
+        $('#focusNow').textContent = left ? `Focusing: ${left} min left.` : f?.now?.why === 'class' ? `Focusing during ${f.now.name}.` : 'Pause distracting sites for a while. The buddy shows the time left.';
+      });
+    }
+    $('#focusSeg').onclick = (e) => {
+      const b = e.target.closest('button[data-m]');
+      if (!b) return;
+      api.focus(Number(b.dataset.m));
+      setTimeout(renderFocus, 200);
+    };
+    const addSite = () => {
+      const h = $('#focusAdd').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '');
+      if (!SITE_RE.test(h) || !h.includes('.')) return;
+      if (!(I.settings.focusSites || []).includes(h)) set('focusSites', [...(I.settings.focusSites || []), h]);
+      $('#focusAdd').value = '';
+    };
+    $('#focusAddBtn').onclick = addSite;
+    $('#focusAdd').onkeydown = (e) => { if (e.key === 'Enter') addSite(); };
+
     $('#offAdd').onclick = async () => {
       const start = $('#offStart').value;
       if (!start) return;

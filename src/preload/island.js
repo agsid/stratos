@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('islandApi', {
   onSchool: (fn) => ipcRenderer.on('school', (_e, s) => fn(s)),
   onConfig: (fn) => ipcRenderer.on('config', (_e, c) => fn(c)),
   onDev: (fn) => ipcRenderer.on('dev', (_e, d) => fn(d)),
+  onFocus: (fn) => ipcRenderer.on('focus', (_e, end, len) => fn(end, len)),
+  focus: (end) => ipcRenderer.send('island:focus', Number(end) || 0),
   dev: (action) => ipcRenderer.send('island:dev', String(action)),
   onPointer: (fn) => ipcRenderer.on('pointer', (_e, x, y) => fn(x, y)),
   hideBuddy: () => ipcRenderer.send('island:hideBuddy'),

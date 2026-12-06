@@ -3,6 +3,21 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.2.0
+
+- School, built in. Setup (or Settings › School) can get your classes from PowerSchool: sign
+  in once and Stratos fills in your class names, teachers and rooms, and switches to next
+  semester's classes on its own. Your schedule stays on this computer.
+- Class spaces: each class gets its own workspace for its tabs. When a class starts, Stratos
+  switches to it, and after school it goes back.
+- Focus mode: distracting sites pause during class (if you want) or while the buddy's focus
+  timer runs, and show a calm "focus time" page with the time left. You pick the sites, and
+  short breaks are optional. Start a session from the buddy or Settings › School.
+- Stratos keeps its own copy of your schedule; it no longer reads the School Schedule app live.
+- stratos://features: every feature, how to use it and the keyboard shortcuts, with search.
+- With tabs on top, Essentials become a bookmarks bar under the address bar, with names.
+- The buddy stays in the middle of the window unless the window fills the screen.
+
 ## 1.1.13
 
 - The new tab page's search box shows suggestions as you type, just like Ctrl+T: the site
