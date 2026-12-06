@@ -297,6 +297,44 @@ function Agenda({ cal, now }) {
   );
 }
 
+// Your tasks: what's due soon, check them off, or add one.
+function TaskMini({ tasks, now }) {
+  const [q, setQ] = useState('');
+  const [gone, setGone] = useState({});  // checked a moment ago: fade out
+  const label = (t) => {
+    if (!t.due) return '';
+    const end = t.allDay ? t.due + 86400000 : t.due;
+    if (end < now) return 'Late';
+    const d = new Date(t.due);
+    const today = new Date(now);
+    const sameDay = d.toDateString() === today.toDateString();
+    const tmr = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).toDateString() === d.toDateString();
+    const time = t.allDay ? '' : ` ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?(AM|PM)$/i, (m) => m.trim().toLowerCase())}`;
+    return `${sameDay ? 'Today' : tmr ? 'Tmrw' : d.toLocaleDateString([], { weekday: 'short' })}${time}`;
+  };
+  return (
+    <div className="htasks" onClick={(e) => e.stopPropagation()}>
+      <button className="hcal-h" onClick={() => api.openCalendar?.()} title="All your tasks">
+        <Icon d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11" />Tasks
+        {tasks.open > 0 && <b className={tasks.overdue ? 'late' : ''}>{tasks.overdue ? `${tasks.overdue} late` : `${tasks.open} to do`}</b>}
+        <i>All ›</i>
+      </button>
+      {tasks.items.map((t) => (
+        <span key={t.id} className={`htask${gone[t.id] ? ' gone' : ''}`}>
+          <button className="tick" style={{ '--c': t.color }} title="Done" onClick={() => { setGone((g) => ({ ...g, [t.id]: 1 })); setTimeout(() => api.taskToggle?.(t.id), 380); }} />
+          <span className="hev-n">{t.title}</span>
+          <span className={`tdue${label(t) === 'Late' ? ' late' : ''}`}>{label(t)}</span>
+        </span>
+      ))}
+      <input
+        className="tadd" value={q} placeholder="Add a task…" maxLength={200} spellCheck={false}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) { api.taskAdd?.(q); setQ(''); } else if (e.key === 'Escape') setQ(''); }}
+      />
+    </div>
+  );
+}
+
 function Home({ now, school, cal, timerEnd, startTimer, stopTimer, breakIn, innerRef, look }) {
   const d = new Date(now);
   return (
@@ -311,6 +349,7 @@ function Home({ now, school, cal, timerEnd, startTimer, stopTimer, breakIn, inne
           <button className="snap" onClick={(e) => { e.stopPropagation(); api.screenshot(); }} title="Screenshot an area (Ctrl+Shift+X)"><Icon d={I.shot} /></button>
         </div>
         {cal?.items?.length > 0 && <Agenda cal={cal} now={now} />}
+        {cal?.tasks && <TaskMini tasks={cal.tasks} now={now} />}
         {school?.summary && !cal?.items?.length && <div className="hline"><span className="hdot" style={{ background: school.color || '#a78bfa' }} />{school.summary}</div>}
         <div className="hfocus">
           <span className="hlabel"><Icon d={I.timer} />Focus</span>
@@ -380,6 +419,7 @@ function App() {
     api.onFound?.(setFound);
     api.onTask?.(setTask);
     api.onCalendar?.(setCal);
+    api.onCheer?.(() => cheer());
     // a focus session started from Settings or the new tab page runs the same timer
     api.onFocus?.((end, len) => { setTimerLen(len); setTimerEnd(end); setNow(Date.now()); });
     // the pointer over the page, relayed by the browser, for the buddy's eyes

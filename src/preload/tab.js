@@ -100,7 +100,7 @@ if (location.href.startsWith('stratos://settings')) {
     isDefault: () => ipcRenderer.invoke('settings:isDefault'),
     makeDefault: () => ipcRenderer.invoke('settings:makeDefault'),
     calendars: () => ipcRenderer.invoke('settings:calendars'),
-    calAdd: (url, name) => ipcRenderer.invoke('settings:calAdd', String(url || ''), String(name || '')),
+    calAdd: (url, name, kind) => ipcRenderer.invoke('settings:calAdd', String(url || ''), String(name || ''), String(kind || 'auto')),
     calEdit: (id, a) => ipcRenderer.invoke('settings:calEdit', String(id), a),
     calRefresh: () => ipcRenderer.invoke('settings:calRefresh'),
     openCalendar: () => ipcRenderer.send('settings:openCalendar'),
@@ -112,6 +112,12 @@ if (location.href.startsWith('stratos://calendar')) {
   contextBridge.exposeInMainWorld('stratosCalendar', {
     range: (from, to) => ipcRenderer.invoke('cal:range', Number(from), Number(to)),
     settings: () => ipcRenderer.send('cal:settings'),
+    tasks: () => ipcRenderer.invoke('tasks:list'),
+    addTask: (title, due, allDay) => ipcRenderer.invoke('tasks:add', String(title || ''), due == null ? null : Number(due), !!allDay),
+    toggleTask: (id) => ipcRenderer.invoke('tasks:toggle', String(id)),
+    removeTask: (id) => ipcRenderer.invoke('tasks:remove', String(id)),
+    openTask: (url) => ipcRenderer.send('tasks:open', String(url || '')),
+    onTasksChanged: (fn) => ipcRenderer.on('tasks-changed', () => fn()),
   });
 }
 

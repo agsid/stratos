@@ -103,8 +103,10 @@
     .ilink:hover { text-decoration: underline; }
     .calrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.035); }
     .calrow input[type=color] { width: 22px; height: 22px; border: 0; padding: 0; background: none; border-radius: 6px; cursor: pointer; flex: none; }
-    .calrow .field { flex: 1; min-width: 0; height: 32px; }
-    .calrow small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .calrow .field { flex: 1 1 120px; min-width: 90px; height: 32px; }
+    .calrow select, .calrow .btn, .calrow .switch { flex: none; }
+    .calrow { flex-wrap: wrap; row-gap: 4px; }
+    .calrow small { order: 9; flex-basis: 100%; padding-left: 32px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .calrow small.err { color: #ff8f8f; white-space: normal; }
     .calrow.off { opacity: .55; }
     .calnote { color: var(--muted); font-size: 12.5px; min-height: 1em; }
@@ -576,16 +578,17 @@
     </section>
 
     <section id="calendar">
-      <h2>Calendar</h2>
-      <p class="sub">Add your calendars and Stratos puts them together with your classes. The buddy shows what's next, and <a href="#" id="calOpen" class="ilink">stratos://calendar</a> has the whole week.</p>
+      <h2>Calendar and tasks</h2>
+      <p class="sub">Add your calendars and Stratos puts them together with your classes. Links you set to Tasks (like Schoology) become a to-do list instead. The buddy shows what's next, and <a href="#" id="calOpen" class="ilink">stratos://calendar</a> has the whole week.</p>
       <div class="card">
         <div class="row col">
           <div class="label"><b>Your calendars</b><small>Links stay on this computer. Stratos checks them every 30 minutes.</small></div>
           <div id="calList" style="display:grid;gap:6px"></div>
-          <div style="display:flex;gap:8px"><input class="field" id="calUrl" placeholder="Paste a calendar link (.ics or webcal://)" spellcheck="false" autocomplete="off" style="flex:1"><input class="field" id="calName" placeholder="Name (optional)" maxlength="40" style="width:150px"><button class="btn" id="calAddBtn">Add</button></div>
+          <div style="display:flex;gap:8px"><input class="field" id="calUrl" placeholder="Paste a calendar link (.ics or webcal://)" spellcheck="false" autocomplete="off" style="flex:1"><input class="field" id="calName" placeholder="Name (optional)" maxlength="40" style="width:140px"><select id="calKind" title="Show as"><option value="auto">Automatic</option><option value="events">Calendar</option><option value="tasks">Tasks</option></select><button class="btn" id="calAddBtn">Add</button></div>
           <small class="calnote" id="calNote"></small>
-          <details class="calhelp"><summary>Where do I find my Google Calendar link?</summary>
+          <details class="calhelp"><summary>Where do I find my link? (Google Calendar, Schoology, Outlook, iCloud)</summary>
             <ol><li>Open Google Calendar on a computer and click the gear › <b>Settings</b>.</li><li>On the left, under <b>Settings for my calendars</b>, click your calendar.</li><li>Scroll to <b>Integrate calendar</b> and copy <b>Secret address in iCal format</b>.</li><li>Paste it above. Keep it private: anyone with the link can see that calendar.</li></ol>
+            <p><b>Schoology:</b> open Calendar, click the export (share) icon, and copy the link. It shows up as tasks: your assignments with their due dates, which you can check off.</p>
             <p>Outlook: Settings › Calendar › Shared calendars › Publish a calendar, then copy the ICS link. iCloud: share the calendar as a Public Calendar and copy the link.</p>
           </details>
         </div>
@@ -1000,12 +1003,16 @@
         const name = el('input', 'field'); name.value = c.name; name.maxLength = 40;
         name.onchange = async () => { await api.calEdit(c.id, { name: name.value }); };
         name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
-        const info = el('small', c.error ? 'err' : '', c.error ? c.error : `${c.host} · ${c.events} events · ${ago(c.at)}`);
+        const info = el('small', c.error ? 'err' : '', c.error ? c.error : `${c.host} · ${c.events} ${c.kind === 'tasks' ? 'items' : 'events'} · ${ago(c.at)}`);
+        const kind = el('select'); kind.title = 'Show as';
+        for (const [v, t] of [['events', 'Calendar'], ['tasks', 'Tasks']]) { const o = el('option', '', t); o.value = v; kind.append(o); }
+        kind.value = c.kind;
+        kind.onchange = async () => renderCalendars(await api.calEdit(c.id, { kind: kind.value }));
         const sw = el('label', 'switch'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = c.on; sw.append(cb, el('span')); sw.title = c.on ? 'Shown' : 'Hidden';
         cb.onchange = async () => renderCalendars(await api.calEdit(c.id, { on: cb.checked }));
         const x = el('button', 'btn danger', 'Remove');
         x.onclick = async () => { if (confirm(`Remove "${c.name}"?`)) renderCalendars(await api.calEdit(c.id, { remove: true })); };
-        row.append(col, name, info, sw, x);
+        row.append(col, name, info, kind, sw, x);
         box.append(row);
       }
     }
@@ -1014,10 +1021,10 @@
       if (!url) { $('#calUrl').focus(); return; }
       $('#calAddBtn').disabled = true;
       $('#calNote').className = 'calnote'; $('#calNote').textContent = 'Loading your calendar…';
-      const r = await api.calAdd(url, $('#calName').value);
+      const r = await api.calAdd(url, $('#calName').value, $('#calKind').value);
       $('#calAddBtn').disabled = false;
       if (r?.error) { $('#calNote').className = 'calnote err'; $('#calNote').textContent = r.error; return; }
-      $('#calNote').textContent = 'Added! It\'s in the buddy and the calendar page now.';
+      $('#calNote').textContent = r.kind === 'tasks' ? 'Added as tasks! Check them off in the buddy or on the calendar page.' : 'Added! It\'s in the buddy and the calendar page now.';
       $('#calUrl').value = ''; $('#calName').value = '';
       renderCalendars(r.list);
     };

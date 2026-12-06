@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Calendar</title>
+  <title>Calendar and tasks</title>
   <link rel="icon" href="stratos://assets/icon.png">
   <style>
     :root { --bg: #141318; --fg: #ecebf2; --muted: rgba(236,235,242,.55); --line: rgba(255,255,255,.07); --card: rgba(255,255,255,.04); --accent: #85B7EB; --hour: 52px; }
@@ -23,7 +23,8 @@
     .gear:hover { background: rgba(255,255,255,.08); color: var(--fg); }
     .gear svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; display: block; }
 
-    .cal { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+    .body { flex: 1; min-height: 0; display: flex; gap: 14px; margin: 0 16px 16px; }
+    .cal { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
     .days, .allday { display: grid; grid-template-columns: 56px repeat(7, 1fr); flex: none; }
     .days div { padding: 10px 8px 8px; text-align: center; border-left: 1px solid var(--line); }
     .days div:first-child, .allday > div:first-child { border-left: 0; }
@@ -58,6 +59,41 @@
     .empty .icon { width: 64px; height: 64px; margin: 0 auto; border-radius: 18px; display: grid; place-items: center; background: rgba(133,183,235,.14); }
     .empty .icon svg { width: 30px; height: 30px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; }
     .go { height: 40px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--accent); color: #0b1020; font-weight: 650; }
+    /* tasks */
+    .tasks { width: 310px; flex: none; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+    .tasks h2 { margin: 0; padding: 14px 16px 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .tasks h2 small { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .tasks h2 small.late { color: #ff8f8f; }
+    .tform { padding: 8px 12px 10px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); }
+    .tform input { height: 34px; border-radius: 9px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--fg); padding: 0 10px; font: inherit; outline: 0; min-width: 0; }
+    .tform input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+    .tform .r { display: flex; gap: 6px; }
+    .tform .r input { flex: 1 1 0; width: 0; padding: 0 6px; color-scheme: dark; }
+    .tform .r input[type=date] { flex-grow: 1.4; }
+    .tform button { flex: none; height: 34px; padding: 0 14px; border-radius: 9px; border: 0; background: var(--accent); color: #0b1020; font-weight: 650; }
+    .tlist { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 12px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+    .tgroup { margin: 12px 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
+    .tgroup.late { color: #ff8f8f; }
+    .task { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 10px; transition: background .15s, opacity .3s; }
+    .task:hover { background: rgba(255,255,255,.05); }
+    .task .tick { flex: none; margin-top: 1px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--c); background: none; padding: 0; display: grid; place-items: center; transition: background .15s, transform .2s; }
+    .task .tick:hover { background: color-mix(in srgb, var(--c) 30%, transparent); transform: scale(1.1); }
+    .task .tick svg { width: 11px; height: 11px; fill: none; stroke: #0b1020; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+    .task.done .tick { background: var(--c); }
+    .task.done .tick svg { opacity: 1; }
+    .task.done .tt b { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+    .tt { flex: 1; min-width: 0; }
+    .tt b { display: block; font-weight: 550; font-size: 13px; overflow-wrap: anywhere; }
+    .tt span { display: block; font-size: 11.5px; color: var(--muted); }
+    .tt span.late { color: #ff8f8f; }
+    .task .x, .task .open { flex: none; border: 0; background: none; color: var(--muted); padding: 2px 4px; border-radius: 6px; opacity: 0; font-size: 15px; line-height: 1; }
+    .task:hover .x, .task:hover .open { opacity: 1; }
+    .task .x:hover, .task .open:hover { background: rgba(255,255,255,.08); color: var(--fg); }
+    .task .open svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; display: block; }
+    .tnone { color: var(--muted); text-align: center; padding: 30px 16px; font-size: 13px; }
+    .tshow { margin: 10px 8px 0; border: 0; background: none; color: var(--muted); font-size: 12px; padding: 4px; }
+    .tshow:hover { color: var(--fg); }
+    @media (max-width: 860px) { .tasks { display: none; } }
     #tip { position: fixed; z-index: 10; pointer-events: none; max-width: 260px; padding: 9px 11px; border-radius: 11px; background: #22212a; border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.4); font-size: 12px; display: none; }
     #tip b { display: block; font-size: 13px; margin-bottom: 2px; }
     #tip span { color: var(--muted); display: block; }
@@ -74,7 +110,17 @@
     <div class="legend" id="legend"></div>
     <button class="gear" id="gear" title="Calendar settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
-  <div class="cal" id="cal"></div>
+  <div class="body">
+    <div class="cal" id="cal"></div>
+    <aside class="tasks">
+      <h2>Tasks <small id="tcount"></small></h2>
+      <form class="tform" id="tform">
+        <input id="ttitle" placeholder="Add a task…" maxlength="200" autocomplete="off" spellcheck="false">
+        <div class="r"><input type="date" id="tdate" title="Due date (optional)"><input type="time" id="ttime" title="Time (optional)"><button>Add</button></div>
+      </form>
+      <div class="tlist" id="tlist"></div>
+    </aside>
+  </div>
   <div id="tip"></div>
   <script>
     const api = window.stratosCalendar;
@@ -136,7 +182,7 @@
         icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>';
         const go = el('button', 'go', 'Add a calendar');
         go.onclick = () => api.settings();
-        inner.append(icon, el('h2', '', 'Your week, in one place'), el('p', '', 'Add your Google Calendar (or any calendar link) and turn on your school schedule in Settings.'), go);
+        inner.append(icon, el('h2', '', 'Your week, in one place'), el('p', '', 'Add your Google Calendar (or any calendar link) and turn on your school schedule in Settings. Your tasks are on the right.'), go);
         box.append(inner);
         cal.append(box);
         return;
@@ -230,9 +276,87 @@
       else if (e.key === 'ArrowRight') $('#next').click();
       else if (e.key.toLowerCase() === 't') $('#today').click();
     });
+    // ---- tasks
+    let showDone = false;
+    const sameDay = (a, b) => a.toDateString() === b.toDateString();
+    function dueText(t) {
+      if (!t.due) return '';
+      const d = new Date(t.due);
+      const today = new Date();
+      const tmr = addDays(today, 1);
+      const day = sameDay(d, today) ? 'Today' : sameDay(d, tmr) ? 'Tomorrow' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      return t.allDay ? day : `${day}, ${time(t.due)}`;
+    }
+    async function renderTasks() {
+      const list = (await api.tasks()) || [];
+      const now = Date.now();
+      const today0 = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime();
+      const late = (t) => t.due && (t.allDay ? t.due + DAY : t.due) < now;
+      const open = list.filter((t) => !t.done);
+      const done = list.filter((t) => t.done);
+      const nLate = open.filter(late).length;
+      $('#tcount').textContent = nLate ? `${nLate} late` : open.length ? `${open.length} to do` : '';
+      $('#tcount').className = nLate ? 'late' : '';
+      const groups = [
+        ['Late', open.filter(late), 'late'],
+        ['Today', open.filter((t) => !late(t) && t.due && t.due < today0 + DAY)],
+        ['Tomorrow', open.filter((t) => !late(t) && t.due >= today0 + DAY && t.due < today0 + 2 * DAY)],
+        ['This week', open.filter((t) => t.due >= today0 + 2 * DAY && t.due < today0 + 7 * DAY)],
+        ['Later', open.filter((t) => t.due >= today0 + 7 * DAY)],
+        ['No date', open.filter((t) => !t.due)],
+      ];
+      const box = $('#tlist');
+      const top = box.scrollTop;
+      box.replaceChildren();
+      if (!open.length) box.append(el('div', 'tnone', done.length ? 'All done! 🎉' : 'No tasks yet. Add one above, or add your Schoology link in Settings › Calendar.'));
+      const row = (t) => {
+        const r = el('div', `task${t.done ? ' done' : ''}`);
+        const tick = el('button', 'tick');
+        tick.style.setProperty('--c', t.color);
+        tick.title = t.done ? 'Not done' : 'Done';
+        tick.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
+        tick.onclick = async () => { r.classList.toggle('done'); r.style.opacity = '.5'; await api.toggleTask(t.id); setTimeout(renderTasks, 250); };
+        const tt = el('div', 'tt');
+        tt.append(el('b', '', t.title));
+        const sub = [dueText(t), t.source].filter(Boolean).join(' · ');
+        if (sub) tt.append(el('span', !t.done && late(t) ? 'late' : '', sub));
+        r.append(tick, tt);
+        if (t.url) { const o = el('button', 'open'); o.title = 'Open'; o.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'; o.onclick = () => api.openTask(t.url); r.append(o); }
+        if (t.mine) { const x = el('button', 'x', '×'); x.title = 'Remove'; x.onclick = async () => { await api.removeTask(t.id); renderTasks(); }; r.append(x); }
+        return r;
+      };
+      for (const [name, items, cls] of groups) {
+        if (!items.length) continue;
+        box.append(el('div', `tgroup${cls ? ` ${cls}` : ''}`, name));
+        for (const t of items) box.append(row(t));
+      }
+      if (done.length) {
+        const b = el('button', 'tshow', showDone ? 'Hide done' : `Show done (${done.length})`);
+        b.onclick = () => { showDone = !showDone; renderTasks(); };
+        box.append(b);
+        if (showDone) for (const t of done) box.append(row(t));
+      }
+      box.scrollTop = top;
+    }
+    $('#tform').onsubmit = async (e) => {
+      e.preventDefault();
+      const title = $('#ttitle').value.trim();
+      if (!title) { $('#ttitle').focus(); return; }
+      const date = $('#tdate').value;
+      const tm = $('#ttime').value;
+      let due = null;
+      if (date) { const [y, m, d] = date.split('-').map(Number); const [hh, mm] = tm ? tm.split(':').map(Number) : [0, 0]; due = new Date(y, m - 1, d, hh, mm).getTime(); }
+      await api.addTask(title, due, !!date && !tm);
+      $('#ttitle').value = ''; $('#ttime').value = '';
+      $('#ttitle').focus();
+      renderTasks();
+    };
+    api.onTasksChanged?.(() => { renderTasks(); render(); });
+
     render();
-    setInterval(render, 60000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+    renderTasks();
+    setInterval(() => { render(); renderTasks(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderTasks(); } });
   </script>
 </body>
 </html>

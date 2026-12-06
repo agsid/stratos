@@ -74,6 +74,8 @@ function parseICS(text) {
       case 'UID': ev.uid = value; break;
       case 'SUMMARY': ev.title = unescape(value).slice(0, 200); break;
       case 'LOCATION': ev.location = unescape(value).slice(0, 200); break;
+      case 'URL': ev.url = value.trim().slice(0, 500); break;
+      case 'DESCRIPTION': ev.description = unescape(value).slice(0, 600); break;
       case 'DTSTART': ev.start = parseValue(value, params); break;
       case 'DTEND': ev.end = parseValue(value, params); break;
       case 'DURATION': ev.duration = parseDuration(value); break;
@@ -192,7 +194,9 @@ function expand(events, from, to) {
       end = start + Math.max(0, len);
     }
     if (end > from && start < to || (start === end && start >= from && start < to)) {
-      out.push({ title: e.title || '(No title)', start, end, allDay: s.allDay, location: e.location || '' });
+      // A link to open (an assignment page): the URL field, else the first link in the notes.
+      const link = [e.url, (e.description || '').match(/https:\/\/[^\s<>"]+/)?.[0]].find((u) => /^https:\/\//i.test(u || '')) || '';
+      out.push({ title: e.title || '(No title)', start, end, allDay: s.allDay, location: e.location || '', uid: e.uid || '', url: link });
     }
   };
   for (const e of events) {

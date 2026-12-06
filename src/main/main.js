@@ -1327,15 +1327,14 @@ async function refreshCalendars(only) {
   await Promise.all(feeds.map(fetchFeed));
   for (const id of Object.keys(calCache)) if (!settings.calendars.some((f) => f.id === id)) delete calCache[id];
   saveCalCache();
-  calKey = '';
-  pushCalendar();
+  tasksChanged();
 }
 setInterval(() => refreshCalendars(), 30 * 60000);
 // Everything in [from, to): calendar events and (if wanted) school classes, sorted.
 function calItems(from, to) {
   const out = [];
   for (const f of settings.calendars) {
-    if (f.on === false) continue;
+    if (f.on === false || f.kind === 'tasks') continue;
     for (const e of calendar.expand(calCache[f.id]?.events || [], from, to)) out.push({ ...e, cal: f.id, calName: f.name, color: f.color });
   }
   if (settings.school && settings.calSchool) {
@@ -1359,8 +1358,14 @@ function calItems(from, to) {
 }
 // The buddy's home card: what's left today (or tomorrow's first things after the last one).
 function pushCalendar() {
-  if (!settings.calendars.length && !(settings.school && settings.calSchool)) {
-    if (calKey !== 'none') { calKey = 'none'; island?.webContents.send('calendar', null); }
+  const tl = taskList().filter((t) => !t.done);
+  const soon = Date.now() + 2 * DAY_MS;
+  // Due by the end of tomorrow (or overdue) first, then whatever is next.
+  const tasks = { open: tl.length, overdue: tl.filter((t) => t.due && dueEnd(t) < Date.now()).length, items: tl.filter((t) => !t.due || t.due < soon).slice(0, 3).map((t) => ({ id: t.id, title: t.title, due: t.due, allDay: t.allDay, color: t.color })) };
+  if (!settings.calendars.some((f) => f.kind !== 'tasks') && !(settings.school && settings.calSchool)) {
+    const out0 = { when: 'Today', items: [], tasks };
+    const k0 = JSON.stringify(out0);
+    if (calKey !== k0) { calKey = k0; island?.webContents.send('calendar', out0); }
     return;
   }
   const now = Date.now();
@@ -1369,7 +1374,7 @@ function pushCalendar() {
   let when = 'Today';
   let items = calItems(now, eod).filter((e) => !e.allDay || e.start >= new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime());
   if (!items.length) { when = 'Tomorrow'; items = calItems(eod, eod + 86400000); }
-  const out = { when, items: items.slice(0, 3).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, color: e.color, now: e.start <= now })) };
+  const out = { when, tasks, items: items.slice(0, 3).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, color: e.color, now: e.start <= now })) };
   const key = JSON.stringify(out);
   if (key === calKey) return;
   calKey = key;
@@ -1390,6 +1395,71 @@ function calendarAlerts() {
   }
   if (calAlerted.size > 500) calAlerted.clear();
 }
+// ---------------------------------------------------------------- tasks
+// Your own to-dos plus assignments from task feeds (Schoology). Checking one off is
+// remembered here; feeds never change.
+const TASK_FILE = path.join(USER, 'tasks.json');
+let taskData = (() => {
+  try { const d = JSON.parse(fs.readFileSync(TASK_FILE, 'utf8')); return { items: Array.isArray(d.items) ? d.items : [], feedDone: d.feedDone && typeof d.feedDone === 'object' ? d.feedDone : {} }; } catch { return { items: [], feedDone: {} }; }
+})();
+const saveTasks = () => { try { fs.writeFileSync(TASK_FILE, JSON.stringify(taskData)); } catch { /* disk full */ } };
+const DAY_MS = 86400000;
+function taskList() {
+  const now = Date.now();
+  const out = [];
+  for (const f of settings.calendars) {
+    if (f.on === false || f.kind !== 'tasks') continue;
+    // Past three weeks (so overdue work shows) through the next four months.
+    for (const e of calendar.expand(calCache[f.id]?.events || [], now - 21 * DAY_MS, now + 120 * DAY_MS)) {
+      const id = `${f.id}:${(e.uid || e.title).slice(0, 120)}:${e.start}`;
+      const doneAt = taskData.feedDone[id] || 0;
+      out.push({ id, title: e.title, due: e.start, allDay: e.allDay, done: !!doneAt, doneAt, source: f.name, color: f.color, url: e.url || '' });
+    }
+  }
+  for (const t of taskData.items) out.push({ id: t.id, title: t.title, due: t.due || null, allDay: !!t.allDay, done: !!t.done, doneAt: t.doneAt || 0, source: null, color: '#85B7EB', url: '', mine: true });
+  // Old feed tasks that are done, or far overdue, drop away; your own stay until you remove them.
+  const keep = out.filter((t) => t.mine || !t.done || now - t.doneAt < 7 * DAY_MS);
+  const open = keep.filter((t) => !t.done).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
+  const done = keep.filter((t) => t.done).sort((a, b) => b.doneAt - a.doneAt).slice(0, 40);
+  return [...open, ...done];
+}
+// The end of a task's due day/moment, for "overdue".
+const dueEnd = (t) => (t.allDay ? t.due + DAY_MS : t.due);
+function tasksChanged() {
+  calKey = ''; pushCalendar();
+  for (const t of tabs.values()) {
+    if (t.url.startsWith('stratos://calendar') && t.view && !t.view.webContents.isDestroyed()) t.view.webContents.send('tasks-changed');
+  }
+}
+function taskAdd(title, due, allDay) {
+  const t = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!t) return null;
+  const d = Number(due);
+  taskData.items.push({ id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: t, due: Number.isFinite(d) && d > 0 ? d : null, allDay: !!allDay, done: false, created: Date.now() });
+  if (taskData.items.length > 500) taskData.items = taskData.items.filter((x) => !x.done).slice(-500);
+  saveTasks(); tasksChanged();
+  return true;
+}
+function taskToggle(id) {
+  id = String(id || '');
+  const mine = taskData.items.find((x) => x.id === id);
+  if (mine) { mine.done = !mine.done; mine.doneAt = mine.done ? Date.now() : 0; } else if (taskData.feedDone[id]) delete taskData.feedDone[id];
+  else if (/^cal[a-z0-9]+:/.test(id)) taskData.feedDone[id] = Date.now();
+  // Forget check-offs from feeds that are long past.
+  const ids = Object.keys(taskData.feedDone);
+  if (ids.length > 2000) for (const k of ids.slice(0, ids.length - 2000)) delete taskData.feedDone[k];
+  saveTasks(); tasksChanged();
+  const t = taskList().find((x) => x.id === id);
+  if (t?.done) cheerBuddy();
+  return true;
+}
+function taskRemove(id) {
+  taskData.items = taskData.items.filter((x) => x.id !== String(id));
+  saveTasks(); tasksChanged();
+  return true;
+}
+function cheerBuddy() { if (island && !island.webContents.isDestroyed()) island.webContents.send('cheer'); }
+
 // ---------------------------------------------------------------- default browser
 // Linux: xdg-settings makes Stratos the browser for links (through stratos.desktop, which
 // install-linux.sh writes; an AppImage run without it writes its own). Windows 10/11 don't let
@@ -1468,10 +1538,10 @@ function calendarList() {
     const c = calCache[f.id];
     let host = '';
     try { host = new URL(f.url).hostname; } catch { /* bad */ }
-    return { id: f.id, name: f.name, color: f.color, on: f.on !== false, host, at: c?.at || 0, error: c?.error || null, events: c?.events?.length || 0 };
+    return { id: f.id, name: f.name, color: f.color, on: f.on !== false, kind: f.kind === 'tasks' ? 'tasks' : 'events', host, at: c?.at || 0, error: c?.error || null, events: c?.events?.length || 0 };
   });
 }
-async function calendarAdd(input, name) {
+async function calendarAdd(input, name, kind) {
   const url = calendar.feedUrl(input);
   if (!url) return { error: 'Paste a calendar link that starts with https:// or webcal://.' };
   if (settings.calendars.length >= 20) return { error: 'That\'s a lot of calendars! Remove one first.' };
@@ -1479,13 +1549,15 @@ async function calendarAdd(input, name) {
   let host = '';
   try { host = new URL(url).hostname; } catch { /* checked */ }
   const guess = /google\.com$/.test(host) ? 'Google Calendar' : /icloud\.com$/.test(host) ? 'iCloud' : /outlook|office365|live\.com/.test(host) ? 'Outlook' : host.replace(/^www\./, '');
-  const feed = { id: `cal${Date.now().toString(36)}`, name: String(name || '').trim().slice(0, 40) || guess, url, color: CAL_COLORS[settings.calendars.length % CAL_COLORS.length], on: true };
+  // Schoology's calendar link is your assignments: those become tasks, not events.
+  const isTasks = kind === 'tasks' || (kind !== 'events' && /schoology/i.test(host));
+  const feed = { id: `cal${Date.now().toString(36)}`, name: String(name || '').trim().slice(0, 40) || (/schoology/i.test(host) ? 'Schoology' : guess), url, color: CAL_COLORS[settings.calendars.length % CAL_COLORS.length], on: true, kind: isTasks ? 'tasks' : 'events' };
   const entry = await fetchFeed(feed);
   if (entry.error && !entry.events.length) { delete calCache[feed.id]; return { error: entry.error }; }
   settings.calendars = [...settings.calendars, feed];
   save(); saveCalCache();
-  calKey = ''; pushCalendar();
-  return { ok: true, list: calendarList() };
+  tasksChanged();
+  return { ok: true, list: calendarList(), kind: feed.kind };
 }
 function calendarEdit(id, a) {
   const f = settings.calendars.find((x) => x.id === id);
@@ -1494,8 +1566,9 @@ function calendarEdit(id, a) {
   if (typeof a.name === 'string' && a.name.trim()) f.name = a.name.trim().slice(0, 40);
   if (isColor(a.color)) f.color = a.color;
   if (typeof a.on === 'boolean') f.on = a.on;
+  if (a.kind === 'tasks' || a.kind === 'events') f.kind = a.kind;
   save();
-  calKey = ''; pushCalendar();
+  tasksChanged();
   return calendarList();
 }
 
@@ -2801,6 +2874,8 @@ function setupIpc() {
   });
   ipcMain.on('island:findClose', (e) => { if (fromIsland(e)) closeFind(); });
   ipcMain.on('island:calendar', (e) => { if (fromIsland(e)) openCalendar(); });
+  ipcMain.on('island:taskToggle', (e, id) => { if (fromIsland(e)) taskToggle(id); });
+  ipcMain.on('island:taskAdd', (e, title) => { if (fromIsland(e)) taskAdd(title, null, false); });
   ipcMain.on('island:taskStop', (e) => { if (fromIsland(e)) { stopPowerSchoolImport(); islandTask(null); } });
   ipcMain.on('island:hideBuddy', (e) => {
     if (!fromIsland(e)) return;
@@ -2963,7 +3038,7 @@ function setupIpc() {
   ipcMain.handle('settings:isDefault', (e) => (fromSettings(e) ? isDefaultBrowser() : null));
   ipcMain.handle('settings:makeDefault', (e) => (fromSettings(e) ? makeDefaultBrowser() : null));
   ipcMain.handle('settings:calendars', (e) => (fromSettings(e) ? calendarList() : null));
-  ipcMain.handle('settings:calAdd', (e, url, name) => (fromSettings(e) ? calendarAdd(url, name) : null));
+  ipcMain.handle('settings:calAdd', (e, url, name, kind) => (fromSettings(e) ? calendarAdd(url, name, kind) : null));
   ipcMain.handle('settings:calEdit', (e, id, a) => (fromSettings(e) ? calendarEdit(String(id), a) : null));
   ipcMain.handle('settings:calRefresh', async (e) => { if (!fromSettings(e)) return null; await refreshCalendars(); return calendarList(); });
   ipcMain.on('settings:openCalendar', (e) => { if (fromSettings(e)) openCalendar(); });
@@ -2972,8 +3047,15 @@ function setupIpc() {
     if (!/^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL())) return null;
     const a = Number(from); const b = Number(to);
     if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a || b - a > 45 * 86400000) return null;
-    return { items: calItems(a, b), calendars: [...settings.calendars.filter((f) => f.on !== false).map((f) => ({ id: f.id, name: f.name, color: f.color })), ...(settings.school && settings.calSchool ? [{ id: 'school', name: 'School', color: '#8B949E' }] : [])], empty: !settings.calendars.length && !(settings.school && settings.calSchool) };
+    const evFeeds = settings.calendars.filter((f) => f.on !== false && f.kind !== 'tasks');
+    return { items: calItems(a, b), calendars: [...evFeeds.map((f) => ({ id: f.id, name: f.name, color: f.color })), ...(settings.school && settings.calSchool ? [{ id: 'school', name: 'School', color: '#8B949E' }] : [])], empty: !settings.calendars.some((f) => f.kind !== 'tasks') && !(settings.school && settings.calSchool) };
   });
+  const fromCal = (e) => /^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL());
+  ipcMain.handle('tasks:list', (e) => (fromCal(e) ? taskList() : null));
+  ipcMain.handle('tasks:add', (e, title, due, allDay) => (fromCal(e) ? taskAdd(title, due, allDay) : null));
+  ipcMain.handle('tasks:toggle', (e, id) => (fromCal(e) ? taskToggle(id) : null));
+  ipcMain.handle('tasks:remove', (e, id) => (fromCal(e) ? taskRemove(id) : null));
+  ipcMain.on('tasks:open', (e, url) => { if (fromCal(e) && /^https:\/\//i.test(String(url))) createTab({ url: String(url), index: nextIndex() }); });
   ipcMain.on('cal:settings', (e) => { if (/^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL())) openSettings('calendar'); });
   ipcMain.handle('settings:schoolGuess', (e) => (fromSettings(e) ? powerSchoolHost('') : null));
 
