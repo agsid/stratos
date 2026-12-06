@@ -17,7 +17,7 @@ const api = window.islandApi;
 // Room around the shape for its shadow. The small pills get less, because the view's
 // transparent margin still catches clicks meant for the page underneath.
 const PAD = { big: [48, 36], small: [40, 32] };
-const BOX = { pill: [200, 36], open: [360, 140], school: [200, 36], buddy: [112, 36], talk: [250, 36], home: [340, 0], dev: [336, 40], find: [340, 40], task: [300, 40] };
+const BOX = { pill: [200, 36], open: [360, 140], school: [200, 36], buddy: [112, 36], talk: [250, 36], home: [340, 0], dev: [336, 40], find: [340, 40], task: [300, 40], zoom: [216, 40] };
 const NOTE_W = 340;
 
 const fmt = (s) => {
@@ -108,6 +108,20 @@ function Find({ look, mood, found, openKey }) {
       <button className="dbtn" title="Previous (Shift+Enter)" disabled={!found?.total} onClick={() => step(false)}><Icon d="M6 15l6-6 6 6" /></button>
       <button className="dbtn" title="Next (Enter)" disabled={!found?.total} onClick={() => step(true)}><Icon d="M6 9l6 6 6-6" /></button>
       <button className="dbtn dclose" title="Close (Esc)" onClick={() => api.findClose()}><Icon d={I.error} /></button>
+    </div>
+  );
+}
+
+// Ctrl + / Ctrl - : how big the page is now, with buttons to keep going or reset.
+function Zoom({ pct, onUse }) {
+  const b = (label, title, d) => <button className="dbtn" title={title} onClick={(e) => { e.stopPropagation(); onUse(); api.zoom(d); }}>{label}</button>;
+  return (
+    <div className="layer zoom-l" onClick={(e) => e.stopPropagation()}>
+      <svg className="zglass" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      {b(<Icon d="M6 12h12" />, 'Smaller (Ctrl -)', -1)}
+      <span className="zpct" key={pct}>{pct}%</span>
+      {b(<Icon d="M12 6v12M6 12h12" />, 'Bigger (Ctrl +)', 1)}
+      <button className={`zreset${pct === 100 ? ' off' : ''}`} title="Back to 100% (Ctrl 0)" onClick={(e) => { e.stopPropagation(); onUse(); api.zoom(0); }}>Reset</button>
     </div>
   );
 }
@@ -389,6 +403,9 @@ function App() {
   const [found, setFound] = useState(null);
   const [task, setTask] = useState(null);
   const [cal, setCal] = useState(null);
+  const [zoomPct, setZoomPct] = useState(0);
+  const zoomT = useRef(0);
+  const keepZoom = (pct) => { if (pct) setZoomPct(pct); clearTimeout(zoomT.current); zoomT.current = setTimeout(() => setZoomPct(0), 1800); };
   const [happy, setHappy] = useState(false);
   const happyT = useRef(0);
   // happy for a little while; after a message, it lasts past it so the hop is seen
@@ -420,6 +437,7 @@ function App() {
     api.onTask?.(setTask);
     api.onCalendar?.(setCal);
     api.onCheer?.(() => cheer());
+    api.onZoom?.((pct) => keepZoom(pct));
     // a focus session started from Settings or the new tab page runs the same timer
     api.onFocus?.((end, len) => { setTimerLen(len); setTimerEnd(end); setNow(Date.now()); });
     // the pointer over the page, relayed by the browser, for the buddy's eyes
@@ -458,6 +476,7 @@ function App() {
   const schoolOn = pill && pill.seconds - (now - pill.at) / 1000 > 0;
   if (note) lastNote.current = note;
   const state = note ? 'note'
+    : zoomPct ? 'zoom'
     : find ? 'find'
     : task ? 'task'
     : dev ? 'dev'
@@ -533,6 +552,7 @@ function App() {
       {dev && <Dev d={dev} look={look} mood={mood} width={state === 'dev' ? bw : 336} />}
       {find > 0 && <Find look={look} mood={mood} found={found} openKey={find} />}
       {task && <Task t={task} look={look} mood={mood} />}
+      {zoomPct > 0 && <Zoom pct={zoomPct} onUse={() => keepZoom(0)} />}
       {media && <Media m={media} />}
       {schoolOn && !media && <School s={pill} now={now} />}
       {cfg.buddy && !media && !schoolOn && (

@@ -25,6 +25,12 @@
     body.pic .date { opacity: .8; }
     body.pic input { background: rgba(10,10,14,.55); backdrop-filter: blur(14px); }
     body.pic .school, body.pic .stat { background: rgba(10,10,14,.5); backdrop-filter: blur(14px); }
+    body.private { --accent: #a78bfa; background: radial-gradient(800px 500px at 50% 0%, rgba(124,58,237,.35), transparent 70%), #121019; }
+    body.private .stat, body.private .school { display: none !important; }
+    .privnote { margin: 26px auto 0; display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 14px 16px; border-radius: 16px; background: rgba(124,58,237,.12); border: 1px solid rgba(167,139,250,.25); }
+    .privnote svg { flex: none; width: 26px; height: 26px; fill: none; stroke: #c4b5fd; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
+    .privnote b { display: block; margin-bottom: 3px; }
+    .privnote span { font-size: 13px; opacity: .7; line-height: 1.5; }
     main { width: min(580px, 88vw); margin-top: -10vh; text-align: center; }
     .clock { font-size: 72px; font-weight: 200; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
     .date { opacity: .5; margin-bottom: 32px; }
@@ -233,7 +239,7 @@
       const G = { aurora: 'linear-gradient(135deg, #3b1d7a, #0e7490)', sunset: 'linear-gradient(135deg, #9a3412, #9d174d)', ocean: 'linear-gradient(135deg, #1e3a8a, #0f766e)',
         forest: 'linear-gradient(135deg, #14532d, #0c4a6e)', candy: 'linear-gradient(135deg, #9d174d, #5b21b6)', night: 'radial-gradient(1200px 700px at 70% 10%, #1e293b, #020617)' };
       const b = i.ntBg;
-      if (b && b.kind !== 'none') {
+      if (b && b.kind !== 'none' && !i.private) {
         const layer = document.createElement('div');
         layer.className = `ntbg${b.kind === 'image' && b.blur ? ' blur' : ''}`;
         const show = () => requestAnimationFrame(() => layer.classList.add('on'));
@@ -248,6 +254,15 @@
           document.body.prepend(dim);
         } else { layer.style.background = G[b.kind] || ''; show(); }
         document.body.prepend(layer);
+      }
+      if (i.private) {
+        document.body.classList.add('private');
+        document.title = 'Private tab';
+        const p = document.createElement('div');
+        p.className = 'privnote';
+        p.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 11c2-1 5-1.5 9-1.5s7 .5 9 1.5M5 11l1.5-5.5h11L19 11M7.5 17.5a2.5 2.5 0 1 0 0-.01M16.5 17.5a2.5 2.5 0 1 0 0-.01M10 17h4"/></svg><div><b>You\'re in a private tab</b><span>Stratos won\'t remember the sites you visit, cookies or logins. Close all private tabs and it\'s all gone. Your school or internet provider can still see what you visit.</span></div>';
+        document.querySelector('main').append(p);
+        return;
       }
       renderSchool(i.school);
       if (i.totalBlocked) {

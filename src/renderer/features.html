@@ -108,6 +108,7 @@
         ['Reopen closed tabs', 'Closed one by accident? Bring it back.', ['k:Ctrl Shift T']],
       ] },
       { id: 'privacy', icon: 'shield', title: 'Privacy and protection', lead: 'Layered protection that is on from the very first page.', items: [
+        ['Private tabs', 'Ctrl+Shift+N opens a private tab: no history, cookies, logins or saved passwords are kept, and new tabs from it are private too. Close the last one and everything it had is wiped. Ad and tracker blocking still works.', ['k:Ctrl Shift N']],
         ['Ad and tracker blocking', 'Built-in filter lists block ads and trackers on every site. The shield shows how many were blocked on the page.', ['s:Privacy & Shields|privacy']],
         ['Shields per site', 'If a site breaks, turn Shields down for just that site from the shield in the address bar.', ['k:Ctrl Shift S']],
         ['Cookie banners hidden', '"Accept cookies" pop-ups are hidden for you.', []],
@@ -130,6 +131,7 @@
       ] },
       { id: 'calendar', icon: 'calendar', title: 'Calendar', lead: 'Your calendars and your classes in one schedule.', items: [
         ['Add any calendar', 'Paste your Google Calendar\'s secret iCal link, or any .ics / webcal link from Outlook, iCloud, a club or a team. Repeating events and time zones just work. Links stay on this computer.', ['s:Your calendars|calendar']],
+        ['Tasks', 'Add your own to-dos with a due date, or add your Schoology link and your assignments show up as tasks. Check them off in the buddy or on stratos://calendar.', ['s:Your calendars|calendar']],
         ['Classes included', 'Your school schedule shows up next to your events, in each class\'s color.', ['s:Show my classes|calendar']],
         ['The week at a glance', 'stratos://calendar shows the whole week. Use the arrow keys for last and next week, and T for today.', []],
         ['What\'s next, in the buddy', 'Hover the buddy to see what\'s left today. Click it for the week.', []],
@@ -156,6 +158,8 @@
         ['Area screenshots', 'Drag over part of the page to copy or save a screenshot.', ['k:Ctrl Shift X']],
       ] },
       { id: 'look', icon: 'paint', title: 'Look and feel', lead: 'Calm by default, and yours to change.', items: [
+        ['New tab background', 'Put your own picture (dimmed or blurred so the clock stays readable) or a gradient behind the new tab page.', ['s:New tab background|look']],
+        ['Zoom', 'Ctrl + and Ctrl - make the page bigger or smaller; the buddy shows the size, with buttons to keep going or reset. Ctrl 0 goes back to 100%.', ['k:Ctrl +', 'k:Ctrl -']],
         ['Background gradients', 'Soft (follows each workspace\'s color), Aurora, Sunset, Ocean, Forest and Candy.', ['s:Look & Feel|look']],
         ['Accent colors', 'Each workspace can have its own color.', ['s:Look & Feel|look']],
         ['Layout', 'Sidebar on the left or right, rounded corners, margins around the page, and what the collapsed sidebar shows.', ['s:Sidebar|sidebar']],
@@ -168,7 +172,7 @@
       ] },
     ];
     const KEYS = [
-      ['Search box over the page', 'Ctrl T'], ['Focus the address bar', 'Ctrl L'], ['Close tab', 'Ctrl W'], ['Reopen closed tab', 'Ctrl Shift T'],
+      ['Search box over the page', 'Ctrl T'], ['Focus the address bar', 'Ctrl L'], ['Close tab', 'Ctrl W'], ['Reopen closed tab', 'Ctrl Shift T'], ['Private tab', 'Ctrl Shift N'],
       ['Next / previous tab', 'Ctrl Tab'], ['Go to tab 1–8 / last', 'Ctrl 1–9'], ['Find in page', 'Ctrl F'], ['Collapse / expand sidebar', 'Ctrl B'],
       ['Add to / remove from Essentials', 'Ctrl Shift D'], ['Shields for this site', 'Ctrl Shift S'], ['Screenshot an area', 'Ctrl Shift X'],
       ['Developer mode', 'Ctrl D'], ['Console', 'F12'], ['Back / forward', 'Alt ← / →'], ['Reload', 'Ctrl R'],

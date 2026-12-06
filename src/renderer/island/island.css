@@ -26,7 +26,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transition: opacity .22s, transform .5s var(--spring), filter .3s;
 }
 .island.pill .mini, .island.open .full, .island.note .note, .island.school .school-l,
-.island.buddy .buddy-l, .island.talk .buddy-l, .island.home .home-l, .island.dev .dev-l, .island.find .find-l, .island.task .task-l {
+.island.buddy .buddy-l, .island.talk .buddy-l, .island.home .home-l, .island.dev .dev-l, .island.find .find-l, .island.task .task-l, .island.zoom .zoom-l {
   opacity: 1; transform: none; filter: none; pointer-events: auto; transition-delay: .08s;
 }
 
@@ -297,6 +297,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .find-l input::placeholder { color: rgba(243, 242, 248, .45); }
 .fcount { flex: none; min-width: 34px; text-align: right; margin-right: 4px; font: 600 11.5px/1 "Inter", system-ui, sans-serif; color: rgba(243, 242, 248, .6); font-variant-numeric: tabular-nums; }
 .fcount.none { color: #ff8f8f; }
+
+/* ---- zoom: Ctrl + / Ctrl - ---- */
+.zoom-l { height: 40px; width: 216px; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 12px; }
+.zglass { flex: none; width: 15px; height: 15px; fill: none; stroke: #85B7EB; stroke-width: 2.2; stroke-linecap: round; margin-right: 4px; }
+.zpct { flex: 1; text-align: center; font: 700 14px/1 "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #f3f2f8; animation: zpop .3s var(--spring); }
+@keyframes zpop { from { transform: scale(.8); opacity: .4; } }
+.zreset { flex: none; height: 26px; padding: 0 10px; margin-left: 4px; border-radius: 13px; background: rgba(255, 255, 255, .1); color: #f3f2f8; font: 600 11.5px/1 "Inter", system-ui, sans-serif; transition: background .15s, opacity .2s; }
+.zreset:hover { background: rgba(255, 255, 255, .18); }
+.zreset.off { opacity: .35; pointer-events: none; }
 
 /* ---- a job in progress: the buddy says what's happening ---- */
 .task-l { height: 40px; width: 300px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 7px; }

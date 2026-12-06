@@ -455,13 +455,14 @@ function visitedSite(text) {
   return best ? `${best[0]}/` : null;
 }
 
-function createTab({ url: rawUrl = NEWTAB, wsId, pinned = false, title, favicon = null, activate: act = true, lazy = false, index, pinUrl, pinTitle, groupId = null } = {}) {
+function createTab({ url: rawUrl = NEWTAB, wsId, pinned = false, title, favicon = null, activate: act = true, lazy = false, index, pinUrl, pinTitle, groupId = null, private: priv = false } = {}) {
   const url = String(rawUrl).replace(/^(drift|strata):\/\//, 'stratos://');
   const t = {
     id: nextId++, url, title: title || (url === NEWTAB ? 'New Tab' : url), favicon,
     wsId: pinned ? null : (wsId ?? activeWs), pinned, loading: false, blocked: 0, blockedUrls: new Set(),
     view: null, canBack: false, canFwd: false, audible: false, muted: false, pendingUrl: null,
     groupId: pinned ? null : groupId, splitWith: null,
+    private: !!priv && !pinned,
   };
   if (pinned) { t.pinUrl = pinUrl || url; t.pinTitle = pinTitle || t.title; }
   tabs.set(t.id, t);
@@ -479,6 +480,7 @@ function ensureView(t) {
       preload: preload('tab'),
       sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true, spellcheck: true,
       plugins: true, // Chromium's built-in PDF viewer
+      ...(t.private ? { session: privateSession() } : {}),
     },
   });
   if (typeof view.setBorderRadius === 'function') view.setBorderRadius(settings.radius);
@@ -491,7 +493,7 @@ function ensureView(t) {
   // split view: clicking into the other half makes it the active tab
   wc.on('focus', () => { const a = tabs.get(activeId); if (a && a.id !== t.id && splitMate(a)?.id === t.id) { activeId = t.id; lastActive[activeWs] = t.id; push(); } });
   t.discarded = false;
-  extensions?.addTab(wc, win);
+  if (!t.private) extensions?.addTab(wc, win);
 
   followGoogleUa(wc);
   wc.setWindowOpenHandler(({ url, disposition }) => {
@@ -499,9 +501,9 @@ function ensureView(t) {
     if (disposition === 'new-window') {
       // same protections as a tab: sandboxed, isolated, and the tab preload (which also gives
       // Google sign-in its Firefox navigator, see preload/tab.js)
-      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 520, height: 680, webPreferences: { preload: preload('tab'), sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true } } };
+      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 520, height: 680, webPreferences: { preload: preload('tab'), sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true, ...(t.private ? { session: privateSession() } : {}) } } };
     }
-    createTab({ url, wsId: t.wsId ?? activeWs, activate: disposition !== 'background-tab', index: order.indexOf(t.id) + 1 });
+    createTab({ url, wsId: t.wsId ?? activeWs, activate: disposition !== 'background-tab', index: order.indexOf(t.id) + 1, private: t.private });
     return { action: 'deny' };
   });
 
@@ -582,7 +584,7 @@ function activate(id) {
   activeId = id;
   t.lastUsed = Date.now();
   lastActive[activeWs] = id;
-  extensions?.selectTab(t.view.webContents);
+  if (!t.private) extensions?.selectTab(t.view.webContents);
   const mate = splitMate(t);
   if (mate) ensureView(mate);
   for (const o of tabs.values()) {
@@ -605,7 +607,7 @@ function closeTab(id) {
   if (t.pinned) return closeEssential(t);
   const mate = splitMate(t);
   if (mate) { mate.splitWith = null; t.splitWith = null; }
-  if (t.url && t.url !== NEWTAB) closedTabs.push({ url: t.url, wsId: t.wsId, pinned: t.pinned });
+  if (t.url && t.url !== NEWTAB && !t.private) closedTabs.push({ url: t.url, wsId: t.wsId, pinned: t.pinned });
   const idx = order.indexOf(id);
   order.splice(idx, 1);
   tabs.delete(id);
@@ -614,9 +616,10 @@ function closeTab(id) {
   if (t.view) win.contentView.removeChildView(t.view);
   if (wc && !wc.isDestroyed()) {
     wcToTab.delete(wc.id);
-    extensions?.removeTab(wc);
+    if (!t.private) extensions?.removeTab(wc);
     wc.close();
   }
+  if (t.private && ![...tabs.values()].some((x) => x.private)) endPrivate();
   if (activeId === id && mate && tabs.has(mate.id)) { activeId = null; activate(mate.id); push(); save(); return; }
   if (activeId === id) {
     const candidates = order.filter((i) => { const o = tabs.get(i); return !o.pinned && o.wsId === activeWs; });
@@ -723,7 +726,7 @@ function closeEssential(t) {
     const wc = t.view.webContents;
     wcToTab.delete(wc.id);
     win.contentView.removeChildView(t.view);
-    if (!wc.isDestroyed()) { extensions?.removeTab(wc); wc.close(); }
+    if (!wc.isDestroyed()) { if (!t.private) extensions?.removeTab(wc); wc.close(); }
     t.view = null;
   }
   if (t.pinUrl) { t.url = t.pinUrl; if (t.pinTitle) t.title = t.pinTitle; }
@@ -880,12 +883,12 @@ function snapshot() {
   return {
     tabs: order.map((id) => {
       const t = tabs.get(id);
-      return { id, title: t.title, url: t.url === NEWTAB ? '' : t.url, favicon: t.favicon || (t.pinned && !t.view ? cachedFavicon(t.url) : null), wsId: t.wsId, pinned: t.pinned, pinTitle: t.pinned ? t.pinTitle || null : null, loading: t.loading, audible: t.audible, muted: t.muted, hadMedia: !!t.hadMedia && !!t.view, discarded: !t.view, groupId: t.groupId || null, splitWith: splitMate(t)?.id ?? null };
+      return { id, title: t.title, url: t.url === NEWTAB ? '' : t.url, favicon: t.favicon || (t.pinned && !t.view ? cachedFavicon(t.url) : null), wsId: t.wsId, pinned: t.pinned, pinTitle: t.pinned ? t.pinTitle || null : null, loading: t.loading, audible: t.audible, muted: t.muted, hadMedia: !!t.hadMedia && !!t.view, discarded: !t.view, groupId: t.groupId || null, splitWith: splitMate(t)?.id ?? null, private: !!t.private };
     }),
     activeId, activeWs, workspaces,
     sidebar: settings.sidebar, search: settings.search, searchEngines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])),
     totalBlocked: settings.totalBlocked, listsUpdated: settings.listsUpdated, engineReady: !!engine,
-    host, shieldsUp: !shieldsOff.has(host), blocked: a?.blocked || 0,
+    host, shieldsUp: !shieldsOff.has(host), blocked: a?.blocked || 0, privateActive: !!a?.private,
     canBack: !!a?.canBack, canFwd: !!a?.canFwd,
     downloads,
     ...settings, forceDarkActive, overlay,
@@ -903,9 +906,11 @@ function save() {
 function writeState() {
   if (stateWritten) return;
   try {
+    // Private tabs are never written down.
+    const kept = order.filter((id) => !tabs.get(id).private);
     const data = {
-      workspaces, activeWs, activeIndex: order.indexOf(activeId),
-      tabs: order.map((id) => { const t = tabs.get(id); const m = splitMate(t); return { url: t.url, title: t.title, favicon: t.favicon, wsId: t.wsId, pinned: t.pinned, pinUrl: t.pinUrl, pinTitle: t.pinTitle, groupId: t.groupId || null, split: m ? order.indexOf(m.id) : null }; }),
+      workspaces, activeWs, activeIndex: kept.indexOf(activeId),
+      tabs: kept.map((id) => { const t = tabs.get(id); const m = splitMate(t); const mi = m ? kept.indexOf(m.id) : -1; return { url: t.url, title: t.title, favicon: t.favicon, wsId: t.wsId, pinned: t.pinned, pinUrl: t.pinUrl, pinTitle: t.pinTitle, groupId: t.groupId || null, split: mi >= 0 ? mi : null }; }),
       groups,
       settings: { ...settings, shieldsOff: [...shieldsOff] },
     };
@@ -956,7 +961,7 @@ function saveHistory() {
   }, 3000);
 }
 function recordVisit(t, url) {
-  if (!isWeb(url)) return;
+  if (!isWeb(url) || t.private) return;
   const last = history[0];
   if (last && last.url === url && Date.now() - last.time < 60000) return;
   history.unshift({ url, title: t.title || url, favicon: t.favicon, time: Date.now() });
@@ -987,7 +992,7 @@ function discardTab(t) {
   t.device = null; t.emuKey = null; t.emuUa = null;
   wcToTab.delete(wc.id);
   win.contentView.removeChildView(t.view);
-  extensions?.removeTab(wc);
+  if (!t.private) extensions?.removeTab(wc);
   wc.close();
   t.view = null;
   t.loading = false;
@@ -1924,7 +1929,9 @@ function fillFrame(frame, origin, cred) {
   passwords.touch(cred.id);
   frame.send('pw:fill', { username: cred.username, password: cred.password });
 }
+const fromPrivate = (frame) => { try { return !!tabOf(webContents.fromFrame(frame))?.private; } catch { return false; } };
 function offerFill(frame) {
+  if (fromPrivate(frame)) return;
   const origin = passwords.originOf(frame.origin);
   if (!origin || !settings.passwordsOffer || passwords.unavailableReason()) return;
   let creds;
@@ -1942,6 +1949,7 @@ function offerFill(frame) {
   }
 }
 function offerSave(frame, username, password) {
+  if (fromPrivate(frame)) return;
   const origin = passwords.originOf(frame.origin);
   if (!origin || !password || !settings.passwordsOffer || !pwAvailable()) return;
   let kind;
@@ -2727,10 +2735,20 @@ function applyTheme() {
   if (ui) ui.setBackgroundColor(settings.bg);
 }
 
+// Chrome's zoom steps; Ctrl +/- walks them and the buddy shows the size.
+const ZOOM_STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
 function zoom(delta) {
   const wc = activeWc();
   if (!wc) return;
-  wc.setZoomLevel(delta === 0 ? 0 : wc.getZoomLevel() + delta);
+  const cur = Math.round(wc.getZoomFactor() * 100);
+  let next = 100;
+  if (delta > 0) next = ZOOM_STEPS.find((z) => z > cur + 1) ?? 500;
+  else if (delta < 0) next = [...ZOOM_STEPS].reverse().find((z) => z < cur - 1) ?? 25;
+  wc.setZoomFactor(next / 100);
+  showZoom(next);
+}
+function showZoom(pct) {
+  ensureIsland().then(() => island?.webContents.send('zoom', pct));
 }
 
 function nextIndex() {
@@ -2743,8 +2761,38 @@ function openNew() {
   if (settings.newTabOpens === 'page') return newTab();
   if (paletteOpen()) closePalette(); else openPalette();
 }
+// ---------------------------------------------------------------- private tabs (Ctrl+Shift+N)
+// Private tabs use their own session kept only in memory: no history, cookies, logins, cache or
+// saved passwords survive. When the last private tab closes, everything it had is wiped.
+let privSes = null;
+let internalPageFn = null;
+function privateSession() {
+  if (privSes) return privSes;
+  privSes = session.fromPartition('stratos-private'); // no "persist:", so nothing goes to disk
+  if (chromeUA) privSes.setUserAgent(chromeUA);
+  if (internalPageFn) for (const sch of ['stratos', 'strata', 'drift']) privSes.protocol.handle(sch, internalPageFn);
+  setupPrivacy(privSes);
+  return privSes;
+}
+function openPrivate(url) {
+  const first = ![...tabs.values()].some((x) => x.private);
+  createTab({ url: url || NEWTAB, private: true, index: nextIndex() });
+  if (!url) { setTimeout(() => ui.webContents.send('focus-url'), 30); ui.webContents.focus(); }
+  if (first) toast({ type: 'info', title: 'Private tab', description: 'Nothing from private tabs is saved. Close them all and it\'s gone.', duration: 4500 });
+}
+async function endPrivate() {
+  if (!privSes) return;
+  try {
+    await privSes.clearStorageData();
+    await privSes.clearCache();
+    await privSes.clearAuthCache();
+    await privSes.clearHostResolverCache();
+  } catch { /* already gone */ }
+}
+const inPrivate = () => !!tabs.get(activeId)?.private;
+
 function newTab() {
-  createTab({ index: settings.newTabPosition === 'next' ? nextIndex() : undefined });
+  createTab({ index: settings.newTabPosition === 'next' ? nextIndex() : undefined, private: inPrivate() });
   setTimeout(() => ui.webContents.send('focus-url'), 30);
   ui.webContents.focus();
 }
@@ -2757,6 +2805,7 @@ function handleKey(input) {
   const k = input.key.toLowerCase();
   const wc = activeWc();
   if (c && !s && k === 't') { openNew(); return true; }
+  if (c && s && k === 'n') { openPrivate(); return true; }
   if (c && s && k === 't') { const r = closedTabs.pop(); if (r) createTab({ url: r.url, wsId: r.wsId, pinned: r.pinned }); return true; }
   if (c && k === 'w') { closeTab(activeId); return true; }
   if ((c && k === 'l') || (a && k === 'd') || k === 'f6') { ui.webContents.focus(); ui.webContents.send('focus-url'); return true; }
@@ -2903,6 +2952,7 @@ function setupIpc() {
     else { wc.stopFindInPage('clearSelection'); island.webContents.send('found', null); }
   });
   ipcMain.on('island:findClose', (e) => { if (fromIsland(e)) closeFind(); });
+  ipcMain.on('island:zoom', (e, d) => { if (fromIsland(e)) zoom(Number(d) || 0); });
   ipcMain.on('island:calendar', (e) => { if (fromIsland(e)) openCalendar(); });
   ipcMain.on('island:taskToggle', (e, id) => { if (fromIsland(e)) taskToggle(id); });
   ipcMain.on('island:taskAdd', (e, title) => { if (fromIsland(e)) taskAdd(title, null, false); });
@@ -2961,7 +3011,7 @@ function setupIpc() {
     if (r.type === 'tab') return activate(r.value);
     if (r.type === 'newtab') return newTab();
     const url = r.type === 'search' ? SEARCH[settings.search].url.replace('%s', encodeURIComponent(r.value)) : toUrl(r.value);
-    if (url) createTab({ url, index: settings.newTabPosition === 'next' ? nextIndex() : undefined });
+    if (url) createTab({ url, index: settings.newTabPosition === 'next' ? nextIndex() : undefined, private: inPrivate() });
   });
 
   // From stratos://settings only.
@@ -3022,7 +3072,7 @@ function setupIpc() {
   const fromNewtab = (e) => e.sender.getURL().startsWith('stratos://');
   ipcMain.on('newtab:navigate', (e, text) => { if (fromNewtab(e)) { const url = toUrl(text); if (url) e.sender.loadURL(url); } });
   ipcMain.handle('newtab:info', (e) => (fromNewtab(e)
-    ? { totalBlocked: settings.totalBlocked, search: SEARCH[settings.search].name, ws: workspaces.find((w) => w.id === activeWs), bg: settings.bg, school: schoolState(), ntBg: newtabBg() }
+    ? { totalBlocked: settings.totalBlocked, search: SEARCH[settings.search].name, ws: workspaces.find((w) => w.id === activeWs), bg: settings.bg, school: schoolState(), ntBg: newtabBg(), private: !!tabOf(e.sender)?.private }
     : null));
   ipcMain.handle('newtab:school', (e) => (fromNewtab(e) ? schoolState() : null));
   // The new tab page's search box gets the same suggestions as Ctrl+T (that page only).
@@ -3241,6 +3291,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       return new Response('Not found', { status: 404 });
     };
+    internalPageFn = internalPage;
     protocol.handle('stratos', internalPage);
     protocol.handle('strata', internalPage);
     protocol.handle('drift', internalPage);

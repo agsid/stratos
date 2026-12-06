@@ -78,6 +78,7 @@ function render() {
   cl.toggle('hidden-mode', S.collapsedStyle === 'hidden');
   cl.toggle('no-winctl', !S.showWinControls);
   cl.toggle('close-always', S.closeButton === 'always');
+  cl.toggle('private-active', !!S.privateActive);
   if (!collapsed) root.setProperty('--sidebar', `${S.sidebarWidth}px`);
   if (collapsed) { $('#shieldPanel').hidden = true; $('#themePanel').hidden = true; $('#extPanel').hidden = true; }
 
@@ -154,7 +155,7 @@ function reconcile(box, list, make, pinned) {
   for (const t of list) {
     const key = `${pinned ? 'e' : 't'}${t.id}`;
     let n = nodes.get(key);
-    const sig = JSON.stringify([t.title, t.favicon, t.loading, t.audible, t.muted, t.discarded, t.id === S.activeId, t.url]);
+    const sig = JSON.stringify([t.title, t.favicon, t.loading, t.audible, t.muted, t.discarded, t.id === S.activeId, t.url, !!t.private]);
     if (!n) {
       n = make(t);
       n.dataset.key = key;
@@ -213,8 +214,14 @@ function essNode(t) {
   return n;
 }
 function tabNode(t) {
-  const n = el('div', `tab${t.id === S.activeId ? ' active' : ''}${t.discarded ? ' zzz' : ''}${selected.has(t.id) ? ' sel' : ''}`);
+  const n = el('div', `tab${t.id === S.activeId ? ' active' : ''}${t.discarded ? ' zzz' : ''}${selected.has(t.id) ? ' sel' : ''}${t.private ? ' private' : ''}`);
   n.append(favicon(t), el('span', 'title', t.title || 'Untitled'));
+  if (t.private) {
+    const m = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    m.setAttribute('viewBox', '0 0 24 24'); m.setAttribute('class', 'pmask');
+    m.innerHTML = '<title>Private</title><path d="M3 11c2-1 5-1.5 9-1.5s7 .5 9 1.5M5 11l1.5-5.5h11L19 11M7.5 17.5a2.5 2.5 0 1 0 0-.01M16.5 17.5a2.5 2.5 0 1 0 0-.01M10 17h4"/>';
+    n.insertBefore(m, n.children[1]);
+  }
   if (t.audible || t.muted) n.append(el('span', 'audio', t.muted ? '🔇' : '🔊'));
   const close = el('button', 'close');
   close.innerHTML = X_SVG;
@@ -246,7 +253,7 @@ function tabItems() {
   }
   return out;
 }
-const tabSig = (t) => [t.title, t.favicon, t.loading, t.audible, t.muted, t.discarded, t.id === S.activeId, t.url, selected.has(t.id)];
+const tabSig = (t) => [t.title, t.favicon, t.loading, t.audible, t.muted, t.discarded, t.id === S.activeId, t.url, selected.has(t.id), !!t.private];
 function itemSig(it) {
   if (it.kind === 'group') return JSON.stringify(['g', it.g.name, it.g.color, it.g.collapsed, it.n]);
   if (it.kind === 'split') return JSON.stringify(['s', tabSig(it.a), tabSig(it.b), it.g?.color]);

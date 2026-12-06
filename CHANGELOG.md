@@ -7,6 +7,13 @@ Settings › About, and after it updates itself it tells you what changed.
 - Calendar: add your Google Calendar (its secret iCal link) or any .ics / webcal link, and
   Stratos puts your events and your classes together. Hover the buddy for what's next today,
   open stratos://calendar for the week, and get a heads-up five minutes before an event.
+- Tasks: add your own to-dos, or add your Schoology link (it becomes tasks, not events) and
+  check off assignments in the buddy or on stratos://calendar. Any calendar link can be set
+  to show as tasks.
+- Private tabs (Ctrl+Shift+N): nothing is saved, and closing the last one wipes cookies,
+  logins and cache. They have a mask icon and a purple address bar.
+- New tab background: your own picture (with dim and blur) or a gradient.
+- Ctrl + / Ctrl - show the page size in the buddy, with buttons to keep zooming or reset.
 - A "Make default" button (top of Settings and in About) makes Stratos your default browser.
   On Windows it opens Default apps with Stratos picked.
 - Getting your classes from PowerSchool now starts fresh: the old "Block 1–8" classes are

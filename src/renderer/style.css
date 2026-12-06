@@ -477,3 +477,14 @@ body[data-grad="candy"] { --g1: #ec4899; --g2: #8b5cf6; --gs1: 58%; --gs2: 42%; 
 .gsw { width: 34px; height: 24px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); transition: transform .4s var(--spring); }
 .gsw:hover { transform: scale(1.12); }
 .gsw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+
+/* ---- private tabs: a mask on the tab, a badge and a purple ring on the address bar ---- */
+.privbadge { display: none; align-items: center; gap: 5px; flex: none; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; margin-right: 4px;
+  background: rgba(167, 139, 250, .18); color: #c4b5fd; font-size: 12px; font-weight: 650; }
+.privbadge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.private-active .privbadge { display: inline-flex; }
+body.private-active .urlwrap { border-color: rgba(167, 139, 250, .45); background: rgba(76, 29, 149, .22); }
+.tab .pmask { flex: none; width: 14px; height: 14px; margin-left: -2px; color: #c4b5fd; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tab.private { background: rgba(124, 58, 237, .1); }
+.tab.private.active { background: rgba(124, 58, 237, .26); }
+body:not(.top) .privbadge { padding: 0 7px; font-size: 0; gap: 0; }

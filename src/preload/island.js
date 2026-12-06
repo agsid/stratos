@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('islandApi', {
   taskToggle: (id) => ipcRenderer.send('island:taskToggle', String(id)),
   taskAdd: (title) => ipcRenderer.send('island:taskAdd', String(title || '')),
   onCheer: (fn) => ipcRenderer.on('cheer', () => fn()),
+  onZoom: (fn) => ipcRenderer.on('zoom', (_e, pct) => fn(pct)),
+  zoom: (d) => ipcRenderer.send('island:zoom', Number(d) || 0),
   onTask: (fn) => ipcRenderer.on('task', (_e, t) => fn(t || null)),
   onFind: (fn) => ipcRenderer.on('find', (_e, open) => fn(!!open)),
   onFound: (fn) => ipcRenderer.on('found', (_e, r) => fn(r)),
