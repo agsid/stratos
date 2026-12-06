@@ -18,6 +18,8 @@ Settings › About, and after it updates itself it tells you what changed.
 - With tabs on top, Essentials become a bookmarks bar under the address bar, with names.
 - The buddy stays in the middle of the window unless the window fills the screen.
 - Find in page lives in the buddy: Ctrl+F turns it into a search box with the match count.
+- Built-in PDF viewer: PDFs open in the tab (pages, zoom, rotate, draw, print, save) instead of
+  downloading. You can open PDF files from your computer with Stratos too.
 
 ## 1.1.13
 

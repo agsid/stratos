@@ -51,7 +51,13 @@
       "target": [
         "AppImage"
       ],
-      "artifactName": "Stratos.AppImage"
+      "artifactName": "Stratos.AppImage",
+      "mimeTypes": [
+        "text/html",
+        "application/pdf",
+        "x-scheme-handler/http",
+        "x-scheme-handler/https"
+      ]
     },
     "win": {
       "icon": "build/icon.ico",
@@ -75,6 +81,13 @@
         "owner": "agsid",
         "repo": "stratos",
         "releaseType": "release"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF Document",
+        "role": "Viewer"
       }
     ]
   },

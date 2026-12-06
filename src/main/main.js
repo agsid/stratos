@@ -473,6 +473,7 @@ function ensureView(t) {
     webPreferences: {
       preload: preload('tab'),
       sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true, spellcheck: true,
+      plugins: true, // Chromium's built-in PDF viewer
     },
   });
   if (typeof view.setBorderRadius === 'function') view.setBorderRadius(settings.radius);
@@ -2793,9 +2794,19 @@ function createWindow() {
   win.on('closed', () => { win = null; app.quit(); });
 
   restoreState();
-  const urlArg = process.argv.slice(app.isPackaged ? 1 : 2).find((a) => /^(https?:|file:|drift:)/.test(a));
+  const urlArg = argUrl(process.argv.slice(app.isPackaged ? 1 : 2));
   if (urlArg) createTab({ url: urlArg });
   layout();
+}
+
+// A link or a file to open from the command line ("Open with Stratos" on a PDF, say).
+function argUrl(argv) {
+  for (const a of argv) {
+    if (/^(https?:|file:|stratos:)/.test(a)) return a;
+    if (a.startsWith('-')) continue;
+    try { if (/\.(pdf|html?|svg|txt|png|jpe?g|gif|webp)$/i.test(a) && fs.statSync(a).isFile()) return pathToFileURL(path.resolve(a)).toString(); } catch { /* not a file */ }
+  }
+  return null;
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -2803,7 +2814,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', (_, argv) => {
     if (!win) return;
-    const url = argv.find((a) => /^(https?:|file:|drift:)/.test(a));
+    const url = argUrl(argv.slice(1));
     if (url) createTab({ url });
     win.focus();
   });

@@ -41,7 +41,7 @@ Icon=stratos
 Terminal=false
 Type=Application
 Categories=Network;WebBrowser;
-MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+MimeType=text/html;application/pdf;x-scheme-handler/http;x-scheme-handler/https;
 StartupWMClass=stratos
 Actions=new-window;
 
