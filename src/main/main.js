@@ -1077,6 +1077,38 @@ function recentSites() {
   }
   return out;
 }
+// A site's icon for the address-bar lists: from an open tab or history (what the site itself
+// declared), else the site's own /favicon.ico. Never a third-party icon service.
+function faviconFor(u) {
+  let host;
+  try { const x = new URL(u); if (!/^https?:$/.test(x.protocol)) return null; host = x.hostname; } catch { return null; }
+  for (const t of tabs.values()) { try { if (t.favicon && new URL(t.url).hostname === host) return t.favicon; } catch { /* skip */ } }
+  for (const h of history) { try { if (h.favicon && new URL(h.url).hostname === host) return h.favicon; } catch { /* skip */ } }
+  return `https://${host}/favicon.ico`;
+}
+// A site you've been to whose main name is exactly this word ("wikipedia" -> en.wikipedia.org).
+function siteNamed(text) {
+  const w = String(text || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (w.length < 3 || !/^[a-z0-9-]+$/.test(w)) return null;
+  const urls = [...[...tabs.values()].map((t) => t.url), ...bookmarks.map((x) => x.url), ...history.slice(0, 2000).map((h) => h.url)];
+  for (const u of urls) {
+    try {
+      const x = new URL(u);
+      if (!/^https?:$/.test(x.protocol)) continue;
+      const parts = x.hostname.split('.');
+      if (parts.length >= 2 && parts[parts.length - 2] === w) return x.origin;
+    } catch { /* skip */ }
+  }
+  return null;
+}
+// Search suggestions as rows: a suggestion that names a site you've been to gets its icon.
+async function suggestRows(q) {
+  return (await fetchSuggestions(q)).map((text) => {
+    const site = visitedSite(text) || siteNamed(text);
+    return { text, favicon: site ? faviconFor(site) : null };
+  });
+}
+
 async function fetchSuggestions(q) {
   const eng = SEARCH[settings.search];
   if (!settings.suggestions || !eng.suggest || !q.trim() || /^[a-z]+:\/\//i.test(q)) return [];
@@ -1095,13 +1127,13 @@ async function paletteQuery(q) {
   const results = [];
   const looksUrl = toUrl(q) && !toUrl(q).startsWith(SEARCH[settings.search].url.split('%s')[0]);
   const site = visitedSite(q);
-  if (looksUrl) results.push({ type: 'url', value: toUrl(q), title: site ? hostOf(site) : q, url: site || undefined, hint: 'Visit' });
+  if (looksUrl) results.push({ type: 'url', value: toUrl(q), title: site ? hostOf(site) : q, url: site || undefined, favicon: faviconFor(site || toUrl(q)), hint: 'Visit' });
   results.push({ type: 'search', value: q, title: q, hint: `Search ${SEARCH[settings.search].name}` });
   for (const id of order) {
     const t = tabs.get(id);
     if (t.url === NEWTAB) continue;
     if (t.title.toLowerCase().includes(ql) || t.url.toLowerCase().includes(ql)) {
-      results.push({ type: 'tab', value: id, title: t.title, url: t.url, favicon: t.favicon, hint: 'Switch to tab' });
+      results.push({ type: 'tab', value: id, title: t.title, url: t.url, favicon: t.favicon || faviconFor(t.url), hint: 'Switch to tab' });
     }
     if (results.length > 6) break;
   }
@@ -1113,13 +1145,13 @@ async function paletteQuery(q) {
       if (!(b.title.toLowerCase().includes(ql) || b.url.toLowerCase().includes(ql))) continue;
       if ([...tabs.values()].some((t) => t.url === b.url)) continue;
       seen.add(b.url); n++;
-      results.push({ type: 'url', value: b.url, title: b.title, url: b.url, favicon: null, hint: 'Bookmark' });
+      results.push({ type: 'url', value: b.url, title: b.title, url: b.url, favicon: faviconFor(b.url), hint: 'Bookmark' });
     }
   }
   for (const h of queryHistory(q)) {
     if (seen.has(h.url) || [...tabs.values()].some((t) => t.url === h.url)) continue;
     seen.add(h.url);
-    results.push({ type: 'url', value: h.url, title: h.title, url: h.url, favicon: h.favicon, hint: 'History' });
+    results.push({ type: 'url', value: h.url, title: h.title, url: h.url, favicon: h.favicon || faviconFor(h.url), hint: 'History' });
     if (seen.size >= 5) break;
   }
   return results;
@@ -2321,7 +2353,7 @@ function setupIpc() {
   // From the Ctrl+T overlay only.
   const fromPalette = (e) => palette && e.sender === palette.webContents;
   ipcMain.handle('palette:query', async (e, q) => (fromPalette(e) ? paletteQuery(q || '') : []));
-  ipcMain.handle('palette:suggest', async (e, q) => (fromPalette(e) ? fetchSuggestions(q || '') : []));
+  ipcMain.handle('palette:suggest', async (e, q) => (fromPalette(e) ? suggestRows(String(q || '')) : []));
   ipcMain.on('palette:close', (e) => { if (fromPalette(e)) closePalette(); });
   ipcMain.on('palette:go', (e, r) => {
     if (!fromPalette(e) || !r) return;
@@ -2393,6 +2425,16 @@ function setupIpc() {
     ? { totalBlocked: settings.totalBlocked, search: SEARCH[settings.search].name, ws: workspaces.find((w) => w.id === activeWs), bg: settings.bg, school: schoolState() }
     : null));
   ipcMain.handle('newtab:school', (e) => (fromNewtab(e) ? schoolState() : null));
+  // The new tab page's search box gets the same suggestions as Ctrl+T (that page only).
+  const isNewtab = (e) => /^stratos:\/\/newtab(\/|$)/.test(e.sender.getURL());
+  ipcMain.handle('newtab:query', async (e, q) => (isNewtab(e) ? paletteQuery(String(q || '')) : []));
+  ipcMain.handle('newtab:suggest', async (e, q) => (isNewtab(e) ? suggestRows(String(q || '')) : []));
+  ipcMain.on('newtab:go', (e, r) => {
+    if (!isNewtab(e) || !r || typeof r !== 'object') return;
+    if (r.type === 'tab') { if (tabs.has(r.value)) activate(r.value); return; }
+    const url = r.type === 'search' ? SEARCH[settings.search].url.replace('%s', encodeURIComponent(String(r.value))) : toUrl(String(r.value || ''));
+    if (url) e.sender.loadURL(url);
+  });
 
   // School schedule (settings page).
   ipcMain.handle('settings:school', (e) => (fromSettings(e) ? schoolInfo() : null));

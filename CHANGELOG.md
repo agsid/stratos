@@ -3,6 +3,13 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.1.13
+
+- The new tab page's search box shows suggestions as you type, just like Ctrl+T: the site
+  you mean, search suggestions, and your open tabs and history.
+- Every suggestion shows the site's icon, and searches show a magnifying glass instead of an
+  emoji. A suggestion that names a site you've been to (like "wikipedia") gets that site's icon.
+
 ## 1.1.12
 
 - Extensions live behind one puzzle button now, instead of a row of tiny icons squeezed into

@@ -36,6 +36,7 @@
     .r.sel { background: color-mix(in srgb, var(--accent) 26%, rgba(255,255,255,.05)); transform: translateX(4px); }
     .r .ic { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: rgba(255,255,255,.07); flex: none; font-size: 13px; }
     .r .ic img { width: 16px; height: 16px; }
+    .ic .g { width: 15px; height: 15px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; }
     .r .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .r .t small { color: var(--muted); margin-left: 8px; font-size: 12px; }
     .r .hint { font-size: 12px; color: var(--muted); opacity: 0; transition: opacity .12s; }
@@ -74,13 +75,14 @@
     let seq = 0;
 
     const letter = (u, t) => { try { return new URL(u).hostname.replace(/^www\./, '')[0].toUpperCase(); } catch { return (t || '•')[0]; } };
+    const GLASS = '<svg class="g" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+    // Site icon when there is one; searches get the magnifier (no emoji anywhere).
     function icon(r) {
       const d = document.createElement('div');
       d.className = 'ic';
-      if (r.favicon) { const i = document.createElement('img'); i.src = r.favicon; i.onerror = () => { i.remove(); d.textContent = letter(r.url, r.title); }; d.append(i); }
-      else if (r.type === 'search' || r.type === 'suggest') d.textContent = '🔍';
-      else if (r.type === 'tab') d.textContent = '◫';
-      else d.textContent = letter(r.url || r.value, r.title);
+      const fallback = () => { if (r.type === 'search') d.innerHTML = GLASS; else d.textContent = letter(r.url || r.value, r.title); };
+      if (r.favicon) { const i = document.createElement('img'); i.src = r.favicon; i.onerror = () => { i.remove(); fallback(); }; d.append(i); }
+      else fallback();
       return d;
     }
     const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
@@ -111,7 +113,7 @@
       list.slice(0, 2).forEach(add);
       if (suggestions.length) {
         head('Suggestions');
-        suggestions.forEach((s, i) => add({ type: 'search', value: s, title: s, hint: 'Search' }, i + 2));
+        suggestions.forEach((s, i) => add({ type: 'search', value: s.text, title: s.text, favicon: s.favicon, hint: 'Search' }, i + 2));
       }
       const rest = list.slice(2);
       if (rest.length) { head('Tabs & history'); rest.forEach((r, i) => add(r, i + 4)); }
@@ -191,7 +193,7 @@
       draw(list);
       const sugg = await window.palette.suggest(v);
       if (my !== seq || !sugg.length) return;
-      draw(list, sugg.filter((s) => s.toLowerCase() !== v.toLowerCase().trim()).slice(0, 4));
+      draw(list, sugg.filter((s) => s.text.toLowerCase() !== v.toLowerCase().trim()).slice(0, 4));
     }
 
     let t = null;

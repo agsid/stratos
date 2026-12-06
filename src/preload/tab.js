@@ -88,6 +88,9 @@ if (location.protocol === 'stratos:') {
     navigate: (text) => ipcRenderer.send('newtab:navigate', text),
     info: () => ipcRenderer.invoke('newtab:info'),
     school: () => ipcRenderer.invoke('newtab:school'),
+    query: (q) => ipcRenderer.invoke('newtab:query', q),
+    suggest: (q) => ipcRenderer.invoke('newtab:suggest', q),
+    go: (r) => ipcRenderer.send('newtab:go', r),
   });
 }
 
