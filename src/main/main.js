@@ -1393,7 +1393,7 @@ const PS_EXTRACT = `(() => {
   }
   return { rows: best || [], path: location.pathname };
 })()`;
-let psImport = null; // { tabId, host, until, notify, triedSchedule, timer }
+let psImport = null; // { tabId, host, path, until, notify, redirected, busy, said, glow, timer }
 function powerSchoolHost(input) {
   if (school.PRESETS[input]) return school.PRESETS[input].powerschool;
   let h = String(input || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
@@ -1406,10 +1406,37 @@ function powerSchoolHost(input) {
   }
   return null;
 }
-function stopPowerSchoolImport() {
+// The buddy says what's happening: waiting, "log in", opening your schedule, scanning.
+function islandTask(task) {
+  if (!island && !task) return;
+  ensureIsland().then(() => island?.webContents.send('task', task));
+}
+// A soft teal-blue glow around the page while Stratos reads it (like the localhost ring).
+const SCAN_CSS = `
+html::before {
+  content: "" !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important;
+  pointer-events: none !important; will-change: opacity;
+  box-shadow:
+    inset 0 0 0 2px rgba(93, 202, 165, .9),
+    inset 0 0 16px 4px rgba(133, 183, 235, .65),
+    inset 0 0 46px 10px rgba(55, 138, 221, .38),
+    inset 0 0 96px 18px rgba(93, 202, 165, .2) !important;
+  animation: stratos-scan 1.6s ease-in-out infinite !important;
+}
+@keyframes stratos-scan { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }`;
+async function scanGlow(imp, on) {
+  const wc = tabs.get(imp.tabId)?.view?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  if (on && !imp.glow) imp.glow = await wc.insertCSS(SCAN_CSS).catch(() => null);
+  else if (!on && imp.glow) { wc.removeInsertedCSS(imp.glow).catch(() => {}); imp.glow = null; }
+}
+function stopPowerSchoolImport(keepTask) {
   if (!psImport) return;
-  clearInterval(psImport.timer);
+  const imp = psImport;
+  clearInterval(imp.timer);
   psImport = null;
+  scanGlow(imp, false);
+  if (!keepTask) islandTask(null);
 }
 function startPowerSchoolImport(input, notifyWc) {
   const host = powerSchoolHost(input);
@@ -1417,23 +1444,54 @@ function startPowerSchoolImport(input, notifyWc) {
   stopPowerSchoolImport();
   // Straight to the class list; PowerSchool asks you to sign in first and Stratos follows along.
   const preset = Object.values(school.PRESETS).find((p) => p.powerschool === host);
-  const t = createTab({ url: `https://${host}${preset?.schedule || '/guardian/myschedule.html'}`, index: nextIndex() });
+  const path0 = preset?.schedule || '/guardian/myschedule.html';
+  const t = createTab({ url: `https://${host}${path0}`, index: nextIndex() });
   ensureView(t);
-  psImport = { tabId: t.id, host, until: Date.now() + 20 * 60000, notify: notifyWc, triedSchedule: false, timer: setInterval(checkPowerSchool, 3000) };
-  toast({ type: 'info', title: 'Sign in to PowerSchool', description: 'Stratos will read your class list once you are in.' });
+  psImport = { tabId: t.id, host, path: path0, until: Date.now() + 20 * 60000, notify: notifyWc, redirected: false, busy: false, said: '', timer: setInterval(checkPowerSchool, 1500) };
+  sayTask('wait');
   return { ok: true, host };
+}
+const TASKS = {
+  wait: { icon: 'wait', text: 'Waiting for your schedule to open…' },
+  login: { icon: 'key', text: 'Log in to PowerSchool' },
+  open: { icon: 'wait', text: 'Opening your schedule…' },
+  scan: { icon: 'scan', text: 'Scanning your classes…' },
+  lost: { icon: 'key', text: 'Open My Schedule (list view)' },
+};
+function sayTask(k) {
+  const imp = psImport;
+  if (!imp || imp.said === k) return;
+  imp.said = k;
+  islandTask(TASKS[k]);
 }
 async function checkPowerSchool() {
   const imp = psImport;
-  if (!imp) return;
+  if (!imp || imp.busy) return;
   const t = tabs.get(imp.tabId);
   const wc = t?.view?.webContents;
   if (!wc || wc.isDestroyed() || Date.now() > imp.until) { stopPowerSchoolImport(); return; }
-  let host;
-  try { host = new URL(wc.getURL()).hostname; } catch { return; }
-  if (host !== imp.host || wc.isLoading()) return;
-  let res;
-  try { res = await wc.executeJavaScript(PS_EXTRACT); } catch { return; }
+  let url;
+  try { url = new URL(wc.getURL()); } catch { return; }
+  if (url.hostname !== imp.host) return;
+  if (wc.isLoading()) { if (imp.said !== 'scan') sayTask(imp.said === 'open' ? 'open' : imp.said === 'login' ? 'login' : 'wait'); return; }
+  // Not signed in yet: PowerSchool shows its sign-in page under /public/.
+  if (!url.pathname.startsWith('/guardian/')) { sayTask('login'); return; }
+  // Signed in but somewhere else: go to the class list (once).
+  if (url.pathname !== imp.path && !imp.redirected) {
+    imp.redirected = true;
+    sayTask('open');
+    wc.loadURL(`https://${imp.host}${imp.path}`);
+    return;
+  }
+  imp.busy = true;
+  sayTask('scan');
+  await scanGlow(imp, true);
+  let res = null;
+  const started = Date.now();
+  try { res = await wc.executeJavaScript(PS_EXTRACT); } catch { /* page changed */ }
+  // Let the glow be seen for a moment, so it's clear what happened.
+  await new Promise((r) => setTimeout(r, Math.max(0, 1400 - (Date.now() - started))));
+  imp.busy = false;
   if (psImport !== imp) return;
   const courses = school.parsePowerSchool(res?.rows || []);
   if (courses.length >= 2) {
@@ -1443,7 +1501,7 @@ async function checkPowerSchool() {
     settings.school = true;
     save(); push(); pushSchool();
     const n = data.classes.filter((c) => c.imported).length;
-    toast({ type: 'success', title: `Got your ${n} classes`, description: 'Your schedule is set. Check it on the new tab page.' });
+    toast({ type: 'success', title: `Got your ${n} classes!`, description: 'Your schedule is set. See it on the new tab page.' });
     const notify = imp.notify;
     if (notify && !notify.isDestroyed()) {
       notify.send('school-imported', { classes: n });
@@ -1452,14 +1510,9 @@ async function checkPowerSchool() {
     }
     return;
   }
-  // Signed in (on a /guardian/ page) but no class list here: open My Schedule once.
-  if (!imp.triedSchedule && /^\/guardian\//.test(res?.path || '')) {
-    imp.triedSchedule = true;
-    wc.loadURL(`https://${imp.host}${Object.values(school.PRESETS).find((p) => p.powerschool === imp.host)?.schedule || '/guardian/myschedule.html'}`);
-    setTimeout(() => {
-      if (psImport === imp) toast({ type: 'info', title: 'Open your class list', description: 'In PowerSchool, open My Schedule and pick the list view. Stratos reads it from there.' });
-    }, 8000);
-  }
+  // No class list on this page: say where to find it and keep watching.
+  await scanGlow(imp, false);
+  sayTask('lost');
 }
 
 // ---------------------------------------------------------------- bookmarks (imported)
@@ -2540,6 +2593,7 @@ function setupIpc() {
     else { wc.stopFindInPage('clearSelection'); island.webContents.send('found', null); }
   });
   ipcMain.on('island:findClose', (e) => { if (fromIsland(e)) closeFind(); });
+  ipcMain.on('island:taskStop', (e) => { if (fromIsland(e)) { stopPowerSchoolImport(); islandTask(null); } });
   ipcMain.on('island:hideBuddy', (e) => {
     if (!fromIsland(e)) return;
     setSetting('islandBuddy', false);

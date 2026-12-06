@@ -7,12 +7,15 @@ Settings › About, and after it updates itself it tells you what changed.
 
 - School, built in. Setup (or Settings › School) can get your classes from PowerSchool (Wilton
   High School is built in; other schools type their PowerSchool address): sign in once and Stratos fills in your class names, teachers and rooms, and switches to next
-  semester's classes on its own. Your schedule stays on this computer.
+  semester's classes on its own. Your schedule stays on this computer. The buddy walks you
+  through it ("Log in to PowerSchool", "Opening your schedule…", "Scanning your classes…"),
+  and the page glows softly while Stratos reads it.
 - Class spaces: each class gets its own workspace for its tabs. When a class starts, Stratos
   switches to it, and after school it goes back.
 - Focus mode: distracting sites pause during class (if you want) or while the buddy's focus
   timer runs, and show a calm "focus time" page with the time left. You pick the sites, and
-  short breaks are optional. Start a session from the buddy or Settings › School.
+  short breaks are optional. Start a session from the buddy or Settings › School: 5, 15, 25
+  or 50 minutes, or pick your own length (up to 3 hours).
 - Stratos keeps its own copy of your schedule; it no longer reads the School Schedule app live.
 - stratos://features: every feature, how to use it and the keyboard shortcuts, with search.
 - With tabs on top, Essentials become a bookmarks bar under the address bar, with names.

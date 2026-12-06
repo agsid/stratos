@@ -90,6 +90,11 @@
     .seg { display: inline-flex; background: rgba(0,0,0,.3); border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
     .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
     .seg button.on { background: rgba(255,255,255,.14); color: var(--fg); }
+    .seg .fmin { display: inline-flex; align-items: center; gap: 4px; padding-left: 6px; color: var(--muted); font-size: 13px; }
+    .seg .fmin[hidden] { display: none; }
+    .seg .fmin input { width: 46px; height: 26px; border: 0; border-radius: 7px; background: rgba(255,255,255,.1); color: var(--fg); font: inherit; text-align: center; outline: 0; -moz-appearance: textfield; }
+    .seg .fmin input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .seg .fmin button { background: rgba(255,255,255,.14); color: var(--fg); }
 
     /* slider */
     .slider { display: flex; align-items: center; gap: 12px; flex: none; }
@@ -492,7 +497,7 @@
       <div class="card" id="focusCard">
         <div class="row">
           <div class="label"><b>Focus now</b><small id="focusNow">Pause distracting sites for a while. The buddy shows the time left.</small></div>
-          <div class="seg" id="focusSeg"><button data-m="25">25 min</button><button data-m="50">50 min</button><button data-m="0">Stop</button></div>
+          <div class="seg" id="focusSeg"><button data-m="25">25 min</button><button data-m="50">50 min</button><button id="focusCustom">Custom</button><span class="fmin" id="focusMinBox" hidden><input type="number" id="focusMin" min="1" max="180" value="45" aria-label="Minutes"> min<button id="focusMinGo">Start</button></span><button data-m="0">Stop</button></div>
         </div>
         <div class="row">
           <div class="label"><b>Allow short breaks</b><small>The focus page offers five minutes on the site.</small></div>
@@ -894,6 +899,26 @@
       if (!b) return;
       api.focus(Number(b.dataset.m));
       setTimeout(renderFocus, 200);
+    };
+    // Custom length: pick any number of minutes (1 to 180).
+    $('#focusCustom').onclick = () => {
+      $('#focusCustom').hidden = true;
+      $('#focusMinBox').hidden = false;
+      $('#focusMin').focus();
+      $('#focusMin').select();
+    };
+    const startCustom = () => {
+      const m = Math.round(Number($('#focusMin').value));
+      if (!(m >= 1 && m <= 180)) { $('#focusMin').focus(); return; }
+      api.focus(m);
+      $('#focusMinBox').hidden = true;
+      $('#focusCustom').hidden = false;
+      setTimeout(renderFocus, 200);
+    };
+    $('#focusMinGo').onclick = startCustom;
+    $('#focusMin').onkeydown = (e) => {
+      if (e.key === 'Enter') startCustom();
+      else if (e.key === 'Escape') { $('#focusMinBox').hidden = true; $('#focusCustom').hidden = false; }
     };
     const addSite = () => {
       const h = $('#focusAdd').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '');

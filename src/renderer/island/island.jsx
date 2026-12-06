@@ -17,7 +17,7 @@ const api = window.islandApi;
 // Room around the shape for its shadow. The small pills get less, because the view's
 // transparent margin still catches clicks meant for the page underneath.
 const PAD = { big: [48, 36], small: [40, 32] };
-const BOX = { pill: [200, 36], open: [360, 140], school: [200, 36], buddy: [112, 36], talk: [250, 36], home: [340, 0], dev: [336, 40], find: [340, 40] };
+const BOX = { pill: [200, 36], open: [360, 140], school: [200, 36], buddy: [112, 36], talk: [250, 36], home: [340, 0], dev: [336, 40], find: [340, 40], task: [300, 40] };
 const NOTE_W = 340;
 
 const fmt = (s) => {
@@ -108,6 +108,22 @@ function Find({ look, mood, found, openKey }) {
       <button className="dbtn" title="Previous (Shift+Enter)" disabled={!found?.total} onClick={() => step(false)}><Icon d="M6 15l6-6 6 6" /></button>
       <button className="dbtn" title="Next (Enter)" disabled={!found?.total} onClick={() => step(true)}><Icon d="M6 9l6 6 6-6" /></button>
       <button className="dbtn dclose" title="Close (Esc)" onClick={() => api.findClose()}><Icon d={I.error} /></button>
+    </div>
+  );
+}
+
+// The buddy narrates a job the browser is doing (like getting your schedule from PowerSchool).
+function Task({ t, look, mood }) {
+  return (
+    <div className="layer task-l">
+      <span className={`fface${t.icon === 'scan' ? ' scan' : ''}${mood === 'happy' ? ' hop' : ''}`}>
+        <EyeTracker size={22} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} />
+      </span>
+      <span className="ttext" key={t.text}>{t.text}</span>
+      {t.icon === 'key'
+        ? <svg className="ticon" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4" /><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2" /></svg>
+        : <span className={`tspin${t.icon === 'scan' ? ' scan' : ''}`} />}
+      <button className="dbtn dclose" title="Stop" onClick={(e) => { e.stopPropagation(); api.taskStop?.(); }}><Icon d={I.error} /></button>
     </div>
   );
 }
@@ -244,6 +260,25 @@ function Buddy({ now, timerEnd, talking, onTalk, look, mood }) {
   );
 }
 
+// "Custom": becomes a small minutes box; Enter starts the timer.
+function CustomChip({ startTimer }) {
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState('45');
+  const box = useRef(null);
+  useEffect(() => { if (edit) { box.current?.focus(); box.current?.select(); } }, [edit]);
+  const go = () => { const m = Math.round(Number(v)); if (m >= 1 && m <= 180) startTimer(m); setEdit(false); };
+  if (!edit) return <button className="chip" title="Pick your own length" onClick={(e) => { e.stopPropagation(); setEdit(true); }}>Custom</button>;
+  return (
+    <span className="chip cmin" onClick={(e) => e.stopPropagation()}>
+      <input
+        ref={box} type="number" min="1" max="180" value={v} onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') go(); else if (e.key === 'Escape') setEdit(false); }}
+        onBlur={() => setEdit(false)}
+      />min
+    </span>
+  );
+}
+
 // Hovered or clicked: the buddy's home card.
 function Home({ now, school, timerEnd, startTimer, stopTimer, breakIn, innerRef, look }) {
   const d = new Date(now);
@@ -260,15 +295,20 @@ function Home({ now, school, timerEnd, startTimer, stopTimer, breakIn, innerRef,
         </div>
         {school?.summary && <div className="hline"><span className="hdot" style={{ background: school.color || '#a78bfa' }} />{school.summary}</div>}
         <div className="hfocus">
-          <span className="hlabel"><Icon d={I.timer} />Focus timer</span>
+          <span className="hlabel"><Icon d={I.timer} />Focus</span>
           {timerEnd ? (
             <>
               <span className="hcount">{mmss(timerEnd - now)}</span>
               <button className="chip on" onClick={(e) => { e.stopPropagation(); stopTimer(); }}>Stop</button>
             </>
-          ) : [5, 15, 25].map((m) => (
-            <button key={m} className="chip" onClick={(e) => { e.stopPropagation(); startTimer(m); }}>{m} min</button>
-          ))}
+          ) : (
+            <>
+              {[5, 15, 25].map((m) => (
+                <button key={m} className="chip" onClick={(e) => { e.stopPropagation(); startTimer(m); }}>{m} min</button>
+              ))}
+              <CustomChip startTimer={startTimer} />
+            </>
+          )}
         </div>
         {breakIn != null && <div className="hfoot">Next stretch break in {breakIn} min</div>}
       </div>
@@ -290,6 +330,7 @@ function App() {
   const [dev, setDev] = useState(null);
   const [find, setFind] = useState(0);   // > 0 while the find box is open (bumps to refocus)
   const [found, setFound] = useState(null);
+  const [task, setTask] = useState(null);
   const [happy, setHappy] = useState(false);
   const happyT = useRef(0);
   // happy for a little while; after a message, it lasts past it so the hop is seen
@@ -318,6 +359,7 @@ function App() {
     api.onDev(setDev);
     api.onFind?.((open) => { setFind((n) => (open ? n + 1 : 0)); if (!open) setFound(null); });
     api.onFound?.(setFound);
+    api.onTask?.(setTask);
     // a focus session started from Settings or the new tab page runs the same timer
     api.onFocus?.((end, len) => { setTimerLen(len); setTimerEnd(end); setNow(Date.now()); });
     // the pointer over the page, relayed by the browser, for the buddy's eyes
@@ -357,6 +399,7 @@ function App() {
   if (note) lastNote.current = note;
   const state = note ? 'note'
     : find ? 'find'
+    : task ? 'task'
     : dev ? 'dev'
       : media ? (open ? 'open' : 'pill')
       : schoolOn ? 'school'
@@ -429,6 +472,7 @@ function App() {
       )}
       {dev && <Dev d={dev} look={look} mood={mood} width={state === 'dev' ? bw : 336} />}
       {find > 0 && <Find look={look} mood={mood} found={found} openKey={find} />}
+      {task && <Task t={task} look={look} mood={mood} />}
       {media && <Media m={media} />}
       {schoolOn && !media && <School s={pill} now={now} />}
       {cfg.buddy && !media && !schoolOn && (
