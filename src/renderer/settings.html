@@ -90,6 +90,13 @@
     .seg { display: inline-flex; background: rgba(0,0,0,.3); border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
     .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
     .seg button.on { background: rgba(255,255,255,.14); color: var(--fg); }
+    .pstable { overflow: auto; max-height: 420px; border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 12px; }
+    .pstable table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .pstable th { position: sticky; top: 0; background: #1d1f29; text-align: left; font-weight: 650; color: var(--fg); }
+    .pstable th, .pstable td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,.06); white-space: nowrap; }
+    .pstable td { color: var(--muted); }
+    .pstable tr:last-child td { border-bottom: 0; }
+    .pstable tbody tr:nth-child(even) td { background: rgba(255,255,255,.025); }
     .seg .fmin { display: inline-flex; align-items: center; gap: 4px; padding-left: 6px; color: var(--muted); font-size: 13px; }
     .seg .fmin[hidden] { display: none; }
     .seg .fmin input { width: 46px; height: 26px; border: 0; border-radius: 7px; background: rgba(255,255,255,.1); color: var(--fg); font: inherit; text-align: center; outline: 0; -moz-appearance: textfield; }
@@ -484,6 +491,10 @@
           <div class="label"><b>Get my classes from PowerSchool</b><small id="psNote">Sign in to PowerSchool and Stratos fills in your class names, teachers and rooms, including next semester's.</small></div>
           <div style="display:flex;gap:8px;flex:none"><select id="psSchool"><option value="wilton">Wilton High School</option><option value="other">Another school…</option></select><input class="field" id="psHost" placeholder="yourschool.powerschool.com" spellcheck="false" style="width:200px" hidden><button class="btn" id="psGo">Get classes</button></div>
         </div>
+        <div class="row col" id="psTableRow" hidden>
+          <div class="label"><b>From PowerSchool</b><small id="psWhen"></small></div>
+          <div class="pstable"><table id="psTable"></table></div>
+        </div>
         <div class="row" id="spacesRow">
           <div class="label"><b>Class spaces</b><small>Each class gets its own workspace for its tabs. When a class starts, Stratos switches to it; after school it goes back.</small></div>
           <label class="switch"><input type="checkbox" data-key="classSpaces"><span></span></label>
@@ -826,6 +837,20 @@
       for (const id of ['#todayRow', '#classesRow', '#daysOffRow', '#resyncRow']) $(id).hidden = !on || !SC.editable;
       for (const id of ['#psRow', '#spacesRow', '#focusClassRow']) $(id).hidden = !on;
       $('[data-key=schoolIsland]').closest('.row').hidden = !on;
+      // The class table exactly as PowerSchool showed it, so you can check the import.
+      const tbl = SC.imported?.table;
+      $('#psTableRow').hidden = !on || !tbl?.length;
+      if (on && tbl?.length) {
+        const when = new Date(SC.imported.at);
+        $('#psWhen').textContent = `Imported ${when.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: ${SC.imported.courses} courses. Stratos made your classes from this table.`;
+        const head = /exp/i.test(tbl[0].join(' ')) ? tbl[0] : null;
+        const t = $('#psTable');
+        t.replaceChildren();
+        if (head) { const tr = el('tr'); head.forEach((h) => tr.append(el('th', '', h))); t.append(el('thead')); t.firstChild.append(tr); }
+        const body = el('tbody');
+        for (const r of head ? tbl.slice(1) : tbl) { const tr = el('tr'); r.forEach((c) => tr.append(el('td', '', c))); body.append(tr); }
+        t.append(body);
+      }
       renderFocus();
       if (!on || !SC.editable) return;
 

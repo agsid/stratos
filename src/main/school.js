@@ -303,21 +303,37 @@ const tidy = (t) => t.replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s{2,}/g, ' ').
 // Builds Stratos' schedule data from the imported courses: one class per course (named,
 // colored, with teacher and room) and a plan per stretch of dates where the same courses meet
 // (one per semester, usually). Bell times and the letter-day rotation stay as they are.
-function fromCourses(courses, current) {
+// PowerSchool's class table as it looked, kept so you can check the import against it.
+function keepTable(rows) {
+  const clean = (rows || []).filter(Array.isArray).slice(0, 80).map((r) => r.slice(0, 14).map((c) => String(c ?? '')
+    .replace(/\s+/g, ' ').replace(/\s*(Email|Details about)\b.*$/i, '').trim().slice(0, 120)));
+  const used = clean.length ? clean[0].map((_, i) => clean.some((r) => r[i])) : [];
+  return clean.map((r) => r.filter((_, i) => used[i])).filter((r) => r.some(Boolean));
+}
+
+// A fresh schedule from PowerSchool: the old classes go, only what PowerSchool lists stays
+// (one class per course name, so five "Study Hall" rows are one Study Hall).
+function fromCourses(courses, current, rows) {
   const base = normalize(current);
   const letters = ['A', 'B', 'C', 'D'];
   const classes = [];
-  const byId = new Map();
+  const byName = new Map();
   for (const c of courses) {
-    const id = `c-${(c.code || tidy(c.title)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)}`;
-    if (byId.has(id)) continue;
-    const cls = { key: id, name: tidy(c.title).slice(0, 40), colorHex: PALETTE[classes.length % PALETTE.length], teacher: c.teacher || '', room: c.room || '', imported: true };
-    byId.set(id, cls);
-    classes.push(cls);
-    c.key = id;
+    const name = tidy(c.title).slice(0, 40);
+    const nk = name.toLowerCase();
+    let cls = byName.get(nk);
+    if (!cls) {
+      const id = `c-${nk.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || classes.length}`;
+      cls = { key: id, name, colorHex: PALETTE[classes.length % PALETTE.length], teacher: c.teacher || '', room: c.room || '', imported: true };
+      byName.set(nk, cls);
+      classes.push(cls);
+    } else {
+      // Same name, different teacher or room (like study halls): don't show one that's wrong.
+      if (cls.teacher !== (c.teacher || '')) cls.teacher = '';
+      if (cls.room !== (c.room || '')) cls.room = '';
+    }
+    c.key = cls.key;
   }
-  // Keep the plain "Block N" classes for slots no course fills (free periods).
-  for (const b of base.classes.filter((x) => !x.imported && !byId.has(x.key))) classes.push(b);
   // Date stretches: split at every enroll/leave date.
   const cuts = [...new Set(courses.flatMap((c) => [c.start, c.end]).filter(Boolean))].sort();
   const spans = [];
@@ -329,7 +345,7 @@ function fromCourses(courses, current) {
     slots: WILTON_ROWS[L].map((r) => {
       const rk = rowKey(r);
       const hit = courses.find((c) => (day == null || active(c, day)) && c.slots.some((sl) => sl.days.includes(L) && covers(sl.key, rk)));
-      return hit ? hit.key : (r[0] === 'ADV' ? 'adv' : `b${r[0]}`);
+      return hit ? hit.key : (r[0] === 'ADV' ? 'adv' : 'free');
     }),
   }));
   const plans = [];
@@ -346,7 +362,11 @@ function fromCourses(courses, current) {
   const today = iso(new Date());
   const span = spans.find((x) => (!x.from || x.from <= today) && (!x.to || today < x.to)) || spans[0];
   plans.push(...planFor(span.from));
-  return { ...base, classes, plans, imported: { at: new Date().toISOString(), from: 'PowerSchool', courses: courses.length } };
+  // Slots no course fills: a free period, or Advisory.
+  const usedKeys = new Set(plans.flatMap((p) => p.slots));
+  if (usedKeys.has('free')) classes.push({ key: 'free', name: 'Free', colorHex: '#6E7681' });
+  if (usedKeys.has('adv')) classes.push({ key: 'adv', name: 'Advisory', colorHex: '#8B949E' });
+  return { ...base, classes, plans, imported: { at: new Date().toISOString(), from: 'PowerSchool', courses: courses.length, table: keepTable(rows) } };
 }
 
 // Schools Stratos knows: their PowerSchool site and the page with the class list.

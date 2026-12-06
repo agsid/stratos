@@ -1496,7 +1496,7 @@ async function checkPowerSchool() {
   const courses = school.parsePowerSchool(res?.rows || []);
   if (courses.length >= 2) {
     stopPowerSchoolImport();
-    const data = school.fromCourses(courses, schoolData());
+    const data = school.fromCourses(courses, schoolData(), res?.rows);
     writeSchool(data);
     settings.school = true;
     save(); push(); pushSchool();

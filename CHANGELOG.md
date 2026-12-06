@@ -3,6 +3,12 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.2.1
+- Getting your classes from PowerSchool now starts fresh: the old "Block 1–8" classes are
+  removed, and courses with the same name (like several Study Halls) become one class.
+- Settings › School shows the class table exactly as PowerSchool had it, so you can check
+  the import.
+
 ## 1.2.0
 
 - School, built in. Setup (or Settings › School) can get your classes from PowerSchool (Wilton
