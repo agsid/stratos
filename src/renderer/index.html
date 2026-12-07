@@ -96,11 +96,13 @@
           <span id="wsTitle" title="Double-click to rename"></span>
         </div>
         <div id="emojiPanel" class="panel" hidden>
-          <input id="emojiInput" class="search" placeholder="Type or paste any emoji" spellcheck="false">
-          <div id="emojiGrid" class="emoji-grid"></div>
+          <div id="emojiGrid" class="wsi-grid"></div>
         </div>
         <div class="divider"></div>
-        <button id="newtab" class="newtab" title="New tab (Ctrl+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New Tab</span></button>
+        <div class="newrow">
+          <button id="newtab" class="newtab" title="New tab (Ctrl+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New Tab</span></button>
+          <button id="newPrivate" class="newpriv" title="New private tab (Ctrl+Shift+N)"><svg viewBox="0 0 24 24"><path d="M3 11c2-1 5-1.5 9-1.5s7 .5 9 1.5M5 11l1.5-5.5h11L19 11M7.5 17.5a2.5 2.5 0 1 0 0-.01M16.5 17.5a2.5 2.5 0 1 0 0-.01M10 17h4"/></svg></button>
+        </div>
         <div id="tabs" class="tabs"></div>
       </div>
 
@@ -136,6 +138,7 @@
       <button id="addWs" class="icon" title="New workspace"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     </footer>
   </aside>
+  <script src="wsicons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,9 +1,6 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const send = (c, ...a) => window.drift.send(c, ...a);
-const EMOJIS = ['🏠', '💼', '🎮', '📚', '🎵', '🧪', '✈️', '💻', '🎨', '🛒', '📷', '🍿', '⚽', '🌙', '🔥', '⭐', '🚀', '🧠', '💬', '📈', '🌱', '🐱', '☕', '❤️',
-  '🐶', '🦊', '🐼', '🐸', '🦄', '🐙', '🦋', '🐢', '🍕', '🍩', '🍓', '🌮', '🍦', '🧃', '🌈', '☀️', '⚡', '❄️', '🌊', '🌸', '🌵', '🍀', '🎸', '🎧',
-  '🏀', '🏈', '🎾', '🛹', '🚲', '🏆', '🎯', '🧩', '🎲', '🪁', '📐', '🔬', '🧮', '📝', '✏️', '🎒', '🗺️', '🌍', '🪐', '👾', '🤖', '👻', '💎', '🎁'];
 const ACCENTS = ['#8b7cf6', '#f2765a', '#3fb6a8', '#e5b94e', '#5aa0f2', '#e06bb3', '#7bc96f', '#ef4444', '#a3a3a3'];
 // background gradients: [setting, label, swatch]
 const GRADS = [
@@ -114,7 +111,7 @@ function render() {
     : S.listsUpdated ? `Lists updated ${new Date(S.listsUpdated).toLocaleDateString()}` : 'Filter lists active';
 
   // workspace
-  $('#wsIcon').textContent = ws?.icon || '✦';
+  { const ic = WSICONS.nameOf(ws?.icon); const w = $('#wsIcon'); if (w.dataset.icon !== ic) { w.dataset.icon = ic; w.innerHTML = WSICONS.svg(ic); } }
   const title = $('#wsTitle');
   if (title.contentEditable !== 'true') title.textContent = ws?.name || '';
   if (lastWs && lastWs !== S.activeWs) { const t = $('#tabs'); t.classList.remove('ws-in'); void t.offsetWidth; t.classList.add('ws-in'); }
@@ -419,7 +416,7 @@ function renderPanes() {
 let layoutTop = false;
 const homes = new Map();
 const TOP_PARTS = [
-  ['.winctl', 'r1'], ['#essentials', 'r3'], ['#tabs', 'r1'], ['#newtab', 'r1'],
+  ['.winctl', 'r1'], ['#essentials', 'r3'], ['#tabs', 'r1'], ['#newtab', 'r1'], ['#newPrivate', 'r1'],
   ['.nav', 'r2'], ['.urlwrap', 'r2'], ['#extActions', 'r2'], ['#switcher', 'r2'], ['.bottombar', 'r2'],
   ['#shieldPanel', 'drawer'], ['#extPanel', 'drawer'], ['#themePanel', 'drawer'], ['#findbar', 'drawer'], ['#emojiPanel', 'drawer'],
   ['.view[data-view="media"]', 'drawer'], ['.view[data-view="downloads"]', 'drawer'], ['.view[data-view="history"]', 'drawer'],
@@ -465,7 +462,8 @@ function renderWorkspaces() {
   box.dataset.sig = sig;
   box.replaceChildren();
   for (const w of S.workspaces) {
-    const b = el('button', `ws${w.id === S.activeWs ? ' active' : ''}`, w.icon);
+    const b = el('button', `ws${w.id === S.activeWs ? ' active' : ''}`);
+    b.innerHTML = WSICONS.svg(w.icon);
     b.style.setProperty('--c', w.color);
     b.title = w.name;
     b.addEventListener('click', () => send('switchWs', w.id));
@@ -727,6 +725,7 @@ $('#back').addEventListener('click', () => send('back'));
 $('#fwd').addEventListener('click', () => send('forward'));
 $('#reload').addEventListener('click', () => send('reload'));
 $('#newtab').addEventListener('click', () => send('newTab'));
+$('#newPrivate').addEventListener('click', () => send('newPrivate'));
 $('#addWs').addEventListener('click', () => send('addWs'));
 $('#settingsBtn').addEventListener('click', () => send('openSettings'));
 $('#shield').addEventListener('click', () => { $('#shieldPanel').hidden = !$('#shieldPanel').hidden; $('#themePanel').hidden = true; $('#extPanel').hidden = true; });
@@ -820,94 +819,29 @@ wsTitle.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') finishRename(false);
 });
 wsTitle.addEventListener('blur', () => finishRename(true));
-// Workspace icon: any emoji. First "character" as the eye sees it (handles 👨‍👩‍👧, flags, ✈️).
-const firstGrapheme = (s) => {
-  const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  for (const { segment } of seg.segment(s.trim())) return segment;
-  return '';
-};
-function pickEmoji(e) {
-  if (!e) return;
-  send('updateWs', { id: S.activeWs, icon: e });
+// Workspace icon: a line icon from a small set (wsicons.js), picked from a grid.
+function pickWsIcon(name) {
+  send('updateWs', { id: S.activeWs, icon: name });
   $('#emojiPanel').hidden = true;
 }
-// The emoji globe: the emojis sit on a slowly turning sphere (spread evenly with a
-// golden-angle spiral). Drag to spin it (it keeps some momentum), hover to make one bigger,
-// click to pick it. Front-facing emojis are big and sharp, the ones behind small and faint.
-const globe = (() => {
-  const box = $('#emojiGrid');
-  box.className = 'emoji-globe';
-  const N = EMOJIS.length;
-  const pts = EMOJIS.map((e, i) => {
-    const y = 1 - (2 * (i + 0.5)) / N;
-    const r = Math.sqrt(1 - y * y);
-    const a = i * Math.PI * (3 - Math.sqrt(5));
-    const b = el('button', '', e);
-    b.title = e;
-    box.append(b);
-    return { b, x: Math.cos(a) * r, y, z: Math.sin(a) * r };
-  });
-  let rx = -0.35; let ry = 0; let vx = 0; let vy = 0.004;
-  let dragging = false; let moved = 0; let last = null; let raf = 0; let hover = null;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function frame() {
-    if (!dragging) { ry += vy; rx += vx; vy += (0.004 - vy) * 0.02; vx *= 0.94; rx += (-0.35 - rx) * 0.01; }
-    const R = box.clientWidth / 2 - 16;
-    const cx = Math.cos(rx); const sx = Math.sin(rx); const cy = Math.cos(ry); const sy = Math.sin(ry);
-    for (const p of pts) {
-      const x1 = p.x * cy + p.z * sy;
-      const z1 = -p.x * sy + p.z * cy;
-      const y2 = p.y * cx - z1 * sx;
-      const z2 = p.y * sx + z1 * cx;
-      const front = (z2 + 1) / 2; // 0 at the back, 1 at the front
-      const scale = (0.45 + front * 0.75) * (p.b === hover && z2 > 0 ? 1.55 : 1);
-      p.b.style.transform = `translate(${x1 * R}px, ${y2 * R}px) scale(${scale})`;
-      p.b.style.opacity = String(0.15 + front * 0.85);
-      p.b.style.zIndex = String(Math.round(front * 100));
-      p.b.style.filter = front < 0.35 ? 'blur(1px)' : '';
-      p.b.style.pointerEvents = z2 > -0.1 ? 'auto' : 'none';
-    }
-    raf = requestAnimationFrame(frame);
-  }
-  box.addEventListener('pointerdown', (e) => { dragging = true; moved = 0; last = [e.clientX, e.clientY]; box.setPointerCapture(e.pointerId); });
-  box.addEventListener('pointermove', (e) => {
-    hover = e.target.closest('button');
-    if (!dragging) return;
-    const dx = e.clientX - last[0]; const dy = e.clientY - last[1];
-    last = [e.clientX, e.clientY];
-    moved += Math.abs(dx) + Math.abs(dy);
-    vy = dx * 0.006; vx = -dy * 0.006;
-    ry += vy; rx = Math.max(-1.2, Math.min(1.2, rx + vx));
-  });
-  const up = (e) => {
-    if (!dragging) return;
-    dragging = false;
-    if (moved < 4) { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.emoji-globe button'); if (b) pickEmoji(b.textContent); }
-  };
-  box.addEventListener('pointerup', up);
-  box.addEventListener('pointercancel', () => { dragging = false; });
-  box.addEventListener('pointerleave', () => { hover = null; });
-  return {
-    start() { cancelAnimationFrame(raf); if (still) vy = 0; frame(); },
-    stop() { cancelAnimationFrame(raf); },
-  };
-})();
-new MutationObserver(() => { if ($('#emojiPanel').hidden) globe.stop(); else globe.start(); }).observe($('#emojiPanel'), { attributes: true, attributeFilter: ['hidden'] });
-$('#wsIcon').title = 'Change workspace emoji';
+for (const name of WSICONS.NAMES) {
+  const b = el('button');
+  b.innerHTML = WSICONS.svg(name);
+  b.title = WSICONS.label(name);
+  b.dataset.icon = name;
+  b.addEventListener('click', () => pickWsIcon(name));
+  $('#emojiGrid').append(b);
+}
+$('#wsIcon').title = 'Change workspace icon';
 $('#wsIcon').addEventListener('click', () => {
   const p = $('#emojiPanel');
   p.hidden = !p.hidden;
-  if (!p.hidden) { const i = $('#emojiInput'); i.value = ''; i.focus(); }
+  if (!p.hidden) {
+    const cur = WSICONS.nameOf(S.workspaces.find((w) => w.id === S.activeWs)?.icon);
+    for (const b of $('#emojiGrid').children) b.classList.toggle('on', b.dataset.icon === cur);
+  }
 });
-$('#emojiInput').addEventListener('input', (e) => {
-  // Typing/pasting an emoji picks it straight away; plain letters wait for Enter.
-  const g = firstGrapheme(e.target.value);
-  if (g && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) pickEmoji(g);
-});
-$('#emojiInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') pickEmoji(firstGrapheme(e.target.value));
-  if (e.key === 'Escape') $('#emojiPanel').hidden = true;
-});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#emojiPanel').hidden) $('#emojiPanel').hidden = true; });
 
 // find in page
 const findInput = $('#findInput');

@@ -175,8 +175,13 @@
     /* workspaces */
     .ws { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
     .ws + .ws { border-top: 1px solid var(--line); }
-    .ws .ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--fg); font-size: 18px; text-align: center; padding: 0; outline: 0; cursor: text; }
-    .ws .ico:focus { border-color: var(--c); }
+    .ws .ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); padding: 0; display: grid; place-items: center; cursor: pointer; position: relative; flex: none; }
+    .ws .ico:hover, .ws .ico.open { border-color: var(--c); }
+    .wsi { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+    .wsi-pop { position: fixed; z-index: 20; display: grid; grid-template-columns: repeat(6, 34px); gap: 2px; padding: 8px; border-radius: 12px; background: var(--panel, #1c1b22); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+    .wsi-pop button { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: none; border: 0; color: var(--muted); cursor: pointer; }
+    .wsi-pop button:hover { background: rgba(255,255,255,.08); color: var(--fg); }
+    .wsi-pop button.on { color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
     .ws input[type=text] { flex: 1; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; color: var(--fg); font: inherit; outline: 0; }
     .ws input[type=text]:hover { border-color: var(--line); }
     .ws input[type=text]:focus { border-color: var(--accent); background: rgba(0,0,0,.25); }
@@ -687,8 +692,33 @@
     </section>
   </div></main>
 
+  <script src="stratos://assets/wsicons.js"></script>
   <script>
     const api = window.driftSettings;
+    // Workspace icon picker: a small grid of line icons under the icon you clicked.
+    function wsIconPicker(btn, w) {
+      const had = document.querySelector('.wsi-pop');
+      document.querySelectorAll('.ws .ico.open').forEach((b) => b.classList.remove('open'));
+      had?.remove();
+      if (had && had.dataset.ws === w.id) return;
+      const pop = document.createElement('div');
+      pop.className = 'wsi-pop'; pop.dataset.ws = w.id;
+      pop.style.setProperty('--c', w.color);
+      const cur = WSICONS.nameOf(w.icon);
+      for (const n of WSICONS.NAMES) {
+        const b = document.createElement('button');
+        b.innerHTML = WSICONS.svg(n); b.title = WSICONS.label(n);
+        if (n === cur) b.className = 'on';
+        b.onclick = async () => { pop.remove(); I = await api.ws({ action: 'update', id: w.id, icon: n }); render(); };
+        pop.append(b);
+      }
+      const r = btn.getBoundingClientRect();
+      pop.style.left = `${r.left}px`; pop.style.top = `${Math.min(r.bottom + 6, innerHeight - 220)}px`;
+      document.body.append(pop);
+      btn.classList.add('open');
+    }
+    addEventListener('scroll', () => { document.querySelector('.wsi-pop')?.remove(); document.querySelectorAll('.ws .ico.open').forEach((b) => b.classList.remove('open')); }, true);
+    document.addEventListener('click', (e) => { if (!e.target.closest('.wsi-pop')) { document.querySelector('.wsi-pop')?.remove(); document.querySelectorAll('.ws .ico.open').forEach((b) => b.classList.remove('open')); } });
     const $ = (s) => document.querySelector(s);
     const ACCENTS = ['#8b7cf6', '#f2765a', '#3fb6a8', '#e5b94e', '#5aa0f2', '#e06bb3', '#7bc96f', '#ef4444', '#a3a3a3'];
     const BUDDY_COLORS = ['#f3f2f8', '#fcd34d', '#fdba74', '#f9a8d4', '#c4b5fd', '#7dd3fc', '#86efac', '#3b3946'];
@@ -817,16 +847,10 @@
         const row = document.createElement('div');
         row.className = 'ws';
         row.style.setProperty('--c', w.color);
-        const ico = document.createElement('input');
-        ico.className = 'ico'; ico.value = w.icon; ico.title = 'Type or paste any emoji';
-        ico.onfocus = () => ico.select();
-        ico.oninput = async () => {
-          const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-          const g = [...seg.segment(ico.value.trim())].map((x) => x.segment);
-          const pick = g.find((x) => x !== w.icon) || g[0];
-          if (!pick) return;
-          I = await api.ws({ action: 'update', id: w.id, icon: pick }); render();
-        };
+        const ico = document.createElement('button');
+        ico.className = 'ico'; ico.title = 'Change icon';
+        ico.innerHTML = WSICONS.svg(w.icon);
+        ico.onclick = (e) => { e.stopPropagation(); wsIconPicker(ico, w); };
         const name = document.createElement('input');
         name.type = 'text'; name.value = w.name; name.maxLength = 40;
         name.onchange = async () => { I = await api.ws({ action: 'update', id: w.id, name: name.value }); render(); };

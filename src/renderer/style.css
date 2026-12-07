@@ -331,15 +331,23 @@ body.no-winctl .winctl { display: none; }
 
 .empty { white-space: pre-line; }
 
-/* workspace emoji picker */
+/* workspace icons: line icons in the text color; the picker is a grid of them */
+.wsi { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.ws .wsi { width: 16px; height: 16px; }
 #emojiPanel { margin: 2px 2px 6px; padding: 8px; }
-#emojiPanel .search { width: 100%; margin-bottom: 8px; }
-.emoji-globe { position: relative; width: 100%; aspect-ratio: 1; max-height: 240px; margin: 0 auto; touch-action: none; cursor: grab; user-select: none;
-  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, .07), transparent 62%); border-radius: 50%; }
-.emoji-globe:active { cursor: grabbing; }
-.emoji-globe button { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; font-size: 19px; line-height: 30px; padding: 0; border-radius: 50%; will-change: transform; transition: filter .2s; }
-.wsicon { font-size: 15px; }
-.ws { font-size: 15px; }
+.wsi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 2px; }
+.wsi-grid button { height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background .15s, color .15s, transform .3s var(--spring); }
+.wsi-grid button:hover { background: var(--hover); color: var(--fg); transform: scale(1.12); }
+.wsi-grid button.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.wsi-grid .wsi { width: 17px; height: 17px; }
+/* new tab + private tab, side by side */
+.newrow { display: flex; align-items: center; gap: 2px; flex: none; }
+.newrow .newtab { flex: 1; min-width: 0; }
+.newpriv { width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center; color: var(--muted); opacity: .7; transition: background .15s, color .15s, opacity .15s, transform .3s var(--spring); }
+.newpriv:hover { background: var(--hover); color: #c4b5fd; opacity: 1; }
+.newpriv:active { transform: scale(.9); }
+.newpriv svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.collapsed .newpriv { display: none; }
 
 /* ------------------------------------------------------------ split view */
 .tab.split { padding: 3px; gap: 3px; }
@@ -440,7 +448,8 @@ body.top #tabs .ghead.collapsed .gcaret { transform: rotate(180deg); }
 body.top #tabs .tab.drop-before::before, body.top #tabs .tab.drop-after::after { top: 6px; bottom: 6px; width: 2px; height: auto; left: auto; right: auto; }
 body.top #tabs .tab.drop-before::before { left: -3px; }
 body.top #tabs .tab.drop-after::after { right: -3px; }
-body.top #newtab { width: 34px; height: 34px; padding: 0; justify-content: center; flex: none; margin-right: auto; }
+body.top #newtab { width: 34px; height: 34px; padding: 0; justify-content: center; flex: none; }
+body.top #newPrivate { width: 30px; height: 30px; margin-right: auto; }
 /* + sits right after the last tab; the rest of the row is empty space for dragging the window */
 body.top #newtab span, body.top #newtab .label { display: none; }
 /* essentials as a bookmarks bar: icon + name chips in their own row under the toolbar */

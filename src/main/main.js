@@ -6,6 +6,7 @@ const {
 } = require('electron');
 const school = require('./school');
 const calendar = require('./calendar');
+const wsIcons = require('../renderer/wsicons.js');
 const passwords = require('./passwords');
 const updater = require('./updater');
 const importer = require('./importer');
@@ -692,7 +693,7 @@ function closeGroup(gid) { for (const t of groupTabs(gid)) closeTab(t.id); prune
 function groupToWorkspace(gid) {
   const g = groupOf(gid);
   if (!g) return;
-  const ws = { id: `w${Date.now()}`, name: g.name, icon: '📁', color: g.color };
+  const ws = { id: `w${Date.now()}`, name: g.name, icon: 'folder', color: g.color };
   workspaces.push(ws);
   for (const t of groupTabs(gid)) { t.wsId = ws.id; t.groupId = null; }
   pruneGroups();
@@ -745,7 +746,7 @@ function switchWorkspace(wsId) {
 
 function addWorkspace(rename = true) {
   const n = workspaces.length;
-  const ws = { id: `w${Date.now()}`, name: `Space ${n + 1}`, icon: ['🏠', '💼', '🎮', '📚', '🎵', '🧪', '🚀'][n % 7], color: WS_COLORS[n % WS_COLORS.length] };
+  const ws = { id: `w${Date.now()}`, name: `Space ${n + 1}`, icon: ['home', 'briefcase', 'game', 'book', 'music', 'flask', 'rocket'][n % 7], color: WS_COLORS[n % WS_COLORS.length] };
   workspaces.push(ws);
   if (!rename) { push(); save(); return; }
   switchWorkspace(ws.id);
@@ -930,7 +931,9 @@ function restoreState() {
     migrateSchoolSource();
   }
   applyTheme();
-  workspaces = data?.workspaces?.length ? data.workspaces : [{ id: 'w1', name: 'Home', icon: '🏠', color: WS_COLORS[0] }];
+  workspaces = data?.workspaces?.length ? data.workspaces : [{ id: 'w1', name: 'Home', icon: 'home', color: WS_COLORS[0] }];
+  // Workspace icons are line icons now: older emoji icons become the closest one.
+  for (const w of workspaces) w.icon = wsIcons.nameOf(w.icon);
   activeWs = workspaces.find((w) => w.id === data?.activeWs)?.id || workspaces[0].id;
   groups = Array.isArray(data?.groups) ? data.groups.filter((g) => g && g.id) : [];
   const made = [];
@@ -1785,7 +1788,7 @@ let homeWs = null;
 function classSpaceFor(key, name, color) {
   let ws = workspaces.find((w) => w.classKey === key);
   if (!ws) {
-    ws = { id: `w${Date.now()}`, name: name.slice(0, 40), icon: '📚', color: isColor(color) ? color : WS_COLORS[workspaces.length % WS_COLORS.length], classKey: key };
+    ws = { id: `w${Date.now()}`, name: name.slice(0, 40), icon: 'school', color: isColor(color) ? color : WS_COLORS[workspaces.length % WS_COLORS.length], classKey: key };
     workspaces.push(ws);
   } else if (ws.name !== name && !ws.renamed) ws.name = name.slice(0, 40);
   return ws;
@@ -2572,7 +2575,7 @@ function tabMenu(id) {
     items.push({
       label: 'Move to Workspace',
       submenu: workspaces.filter((w) => w.id !== t.wsId).map((w) => ({
-        label: `${w.icon}  ${w.name}`,
+        label: w.name,
         click: () => {
           t.wsId = w.id;
           if (activeId === id) { activeId = null; switchWorkspace(activeWs); }
@@ -3006,6 +3009,7 @@ function setupIpc() {
     if (url && wc) { wc.loadURL(url).catch(() => {}); wc.focus(); }
   });
   on('newTab', () => openNew());
+  on('newPrivate', () => openPrivate());
   on('activate', (id) => activate(id));
   on('close', (id) => closeTab(id));
   on('back', () => activeWc()?.navigationHistory.goBack());
@@ -3046,7 +3050,7 @@ function setupIpc() {
     const w = workspaces.find((x) => x.id === u.id);
     if (!w) return;
     if (typeof u.name === 'string' && u.name.trim()) w.name = u.name.trim().slice(0, 40);
-    if (typeof u.icon === 'string' && u.icon.trim()) w.icon = u.icon.trim().slice(0, 16);
+    if (typeof u.icon === 'string' && wsIcons.NAMES.includes(u.icon)) w.icon = u.icon;
     if (isColor(u.color)) w.color = u.color;
     push(); save();
   });
@@ -3191,7 +3195,7 @@ function setupIpc() {
     else if (a.action === 'delete' && w) deleteWorkspace(w.id);
     else if (a.action === 'update' && w) {
       if (typeof a.name === 'string' && a.name.trim()) w.name = a.name.trim().slice(0, 40);
-      if (typeof a.icon === 'string' && a.icon.trim()) w.icon = a.icon.trim().slice(0, 16);
+      if (typeof a.icon === 'string' && wsIcons.NAMES.includes(a.icon)) w.icon = a.icon;
       if (isColor(a.color)) w.color = a.color;
       push(); save();
     }
@@ -3442,6 +3446,7 @@ if (!app.requestSingleInstanceLock()) {
       if (hostname === 'assets') {
         const name = new URL(req.url).pathname.slice(1);
         if (['icon.png', 'gear.svg', 'logo.svg'].includes(name)) return net.fetch(pathToFileURL(path.join(SRC, 'assets', name)).toString());
+        if (name === 'wsicons.js') return net.fetch(pathToFileURL(page('wsicons.js')).toString());
       }
       return new Response('Not found', { status: 404 });
     };
