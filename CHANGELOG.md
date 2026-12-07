@@ -3,6 +3,14 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.4
+- Classes: your Schoology classes as cards, each with its course picture, what's due soon
+  and your grade. The class you're in right now is on top (from your school schedule), then
+  the rest of today in order. Connect once and Stratos gets your Schoology API key for you.
+  Open it from the buddy or Settings › Calendar.
+- Workspaces use clean line icons instead of emoji.
+- A private tab button next to New Tab (and next to + with tabs on top).
+
 ## 1.3.3
 - Fixed the ChatGPT extension's side panel not opening. Panels that belong to one tab
   now hide when you switch tabs and come back when you return, like in Chrome.

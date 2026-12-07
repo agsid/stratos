@@ -37,6 +37,7 @@ const I = {
   next: 'M16 5h2v14h-2zM5 5v14l9.5-7z',
   back: 'M12 5a7 7 0 1 1-6.6 4.7M5 4v5h5',
   fwd: 'M12 5a7 7 0 1 0 6.6 4.7M19 4v5h-5',
+  classes: 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6',
   shot: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M9 12h6M12 9v6',
   note: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   success: 'M5 12.5l4.5 4.5L19 7.5',
@@ -360,6 +361,7 @@ function Home({ now, school, cal, timerEnd, startTimer, stopTimer, breakIn, inne
             <b>{greeting(d)}</b>
             <span>{d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>
           </div>
+          <button className="snap" onClick={(e) => { e.stopPropagation(); api.openClasses(); }} title="Your classes"><Icon d={I.classes} /></button>
           <button className="snap" onClick={(e) => { e.stopPropagation(); api.screenshot(); }} title="Screenshot an area (Ctrl+Shift+X)"><Icon d={I.shot} /></button>
         </div>
         {cal?.items?.length > 0 && <Agenda cal={cal} now={now} />}

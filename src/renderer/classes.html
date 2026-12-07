@@ -1,0 +1,316 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Classes</title>
+  <link rel="icon" href="stratos://assets/icon.png">
+  <style>
+    :root { --bg: #131217; --fg: #eeedf3; --muted: rgba(238,237,243,.58); --line: rgba(255,255,255,.07); --card: rgba(255,255,255,.04); --accent: #85B7EB; --spring: cubic-bezier(.2,1.3,.4,1); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { font: 13px/1.45 "Inter", system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 26px 28px 40px; }
+
+    header { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 20px; }
+    h1 { font-size: 28px; letter-spacing: -.6px; margin: 0; font-weight: 750; line-height: 1.1; }
+    .sub { color: var(--muted); margin-top: 4px; font-size: 13.5px; }
+    .tools { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+    .when { color: var(--muted); font-size: 12px; margin-right: 6px; }
+    .btn { height: 34px; padding: 0 14px; border-radius: 10px; border: 0; background: rgba(255,255,255,.07); display: inline-flex; align-items: center; gap: 7px; transition: background .15s, transform .3s var(--spring); }
+    .btn:hover { background: rgba(255,255,255,.12); }
+    .btn:active { transform: scale(.96); }
+    .btn.primary { background: var(--accent); color: #0b1020; font-weight: 650; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn svg, .ibtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .ibtn { width: 34px; height: 34px; border-radius: 10px; border: 0; background: rgba(255,255,255,.07); display: grid; place-items: center; transition: background .15s; }
+    .ibtn:hover { background: rgba(255,255,255,.12); }
+    .spin svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: rgba(255,120,100,.1); border: 1px solid rgba(255,120,100,.25); margin-bottom: 16px; }
+    .banner span { flex: 1; }
+
+    /* the class you're in (or the next one): a wide card */
+    .hero { position: relative; min-height: 230px; border-radius: 22px; overflow: hidden; margin-bottom: 22px; display: flex; cursor: pointer; isolation: isolate;
+      box-shadow: 0 18px 50px -20px color-mix(in srgb, var(--c) 60%, transparent); transition: transform .45s var(--spring); }
+    .hero:hover { transform: translateY(-2px); }
+    .hero .bg, .card .bg { position: absolute; inset: 0; z-index: -2; background-size: cover; background-position: center; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+    .hero:hover .bg, .card:hover .bg { transform: scale(1.05); }
+    .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(10,10,14,.88) 0%, rgba(10,10,14,.6) 45%, rgba(10,10,14,.25) 100%); }
+    .hero .main { flex: 1; padding: 24px 28px; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+    .hero h2 { font-size: 34px; letter-spacing: -.8px; line-height: 1.08; margin: 10px 0 6px; font-weight: 780; text-shadow: 0 2px 20px rgba(0,0,0,.4); }
+    .hero .meta { color: rgba(255,255,255,.78); font-size: 14px; }
+    .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.18); margin-top: 18px; max-width: 420px; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 3px; background: #fff; transition: width 1s linear; }
+    .live { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase;
+      background: rgba(255,255,255,.16); backdrop-filter: blur(10px); }
+    .live .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 0 rgba(74,222,128,.7); animation: pulse 2s infinite; }
+    .live.next .dot { background: #fbbf24; animation: none; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+    .hero .side { width: 330px; flex: none; margin: 16px; padding: 16px 18px; border-radius: 16px; background: rgba(20,20,26,.5); backdrop-filter: blur(18px) saturate(1.3); border: 1px solid rgba(255,255,255,.08); align-self: stretch; display: flex; flex-direction: column; }
+    .side h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .due { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.07); }
+    .due:first-of-type { border-top: 0; }
+    .due b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .due small { color: var(--muted); white-space: nowrap; font-size: 12px; }
+    .due small.soon { color: #fbbf24; }
+    .due small.late { color: #f87171; }
+    .none { color: var(--muted); margin: auto 0; text-align: center; padding: 10px 0; }
+
+    /* every class */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+    .card { position: relative; height: 184px; border-radius: 18px; overflow: hidden; cursor: pointer; isolation: isolate; display: flex; flex-direction: column; padding: 14px 16px;
+      transition: transform .45s var(--spring), box-shadow .3s; box-shadow: 0 1px 0 rgba(255,255,255,.05) inset; animation: rise .5s var(--spring) both; animation-delay: calc(var(--i) * 35ms); }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px -16px color-mix(in srgb, var(--c) 70%, transparent); }
+    .card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(10,10,14,.92) 0%, rgba(10,10,14,.55) 48%, rgba(10,10,14,.12) 100%); }
+    .card.done-today { opacity: .62; }
+    .card.done-today:hover { opacity: 1; }
+    .top { display: flex; align-items: center; gap: 6px; }
+    .chip { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; background: rgba(255,255,255,.15); backdrop-filter: blur(10px); white-space: nowrap; }
+    .chip.now { background: #4ade80; color: #062b14; }
+    .chip.nextc { background: #fbbf24; color: #2d1d00; }
+    .chip.grade { margin-left: auto; background: rgba(10,10,14,.45); }
+    .more { margin-left: auto; width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(10,10,14,.35); display: grid; place-items: center; opacity: 0; transition: opacity .15s, background .15s; }
+    .card:hover .more, .more.open { opacity: 1; }
+    .more:hover { background: rgba(10,10,14,.65); }
+    .more svg { width: 14px; height: 14px; fill: currentColor; }
+    .card .chip.grade + .more { margin-left: 4px; }
+    .card h2 { margin: auto 0 2px; font-size: 18px; line-height: 1.2; letter-spacing: -.3px; font-weight: 720; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 12px rgba(0,0,0,.35); }
+    .card .meta { color: rgba(255,255,255,.72); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card .next-due { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.12); font-size: 12px; display: flex; gap: 8px; color: rgba(255,255,255,.85); }
+    .card .next-due b { font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card .next-due span { color: var(--muted); white-space: nowrap; }
+    .initials { position: absolute; right: -6px; bottom: -28px; z-index: -1; font-size: 120px; font-weight: 800; letter-spacing: -6px; color: rgba(255,255,255,.07); pointer-events: none; line-height: 1; }
+    h4 { margin: 26px 2px 12px; font-size: 12px; letter-spacing: .7px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+
+    .menu { position: fixed; z-index: 50; min-width: 220px; max-height: 320px; overflow-y: auto; padding: 6px; border-radius: 12px; background: #1d1c23; border: 1px solid var(--line); box-shadow: 0 16px 50px rgba(0,0,0,.5); }
+    .menu .lbl { padding: 6px 10px 4px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 700; }
+    .menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border: 0; background: none; border-radius: 8px; text-align: left; }
+    .menu button:hover { background: rgba(255,255,255,.07); }
+    .menu button i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+    .menu button.on { color: var(--accent); }
+    .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+
+    .skel { height: 184px; border-radius: 18px; background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.08), rgba(255,255,255,.04)); background-size: 200% 100%; animation: sh 1.4s linear infinite; }
+    @keyframes sh { to { background-position: -200% 0; } }
+
+    .connect { max-width: 520px; margin: 9vh auto 0; text-align: center; }
+    .connect .art { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 210px; margin: 0 auto 26px; transform: rotate(-6deg); }
+    .connect .art i { height: 64px; border-radius: 12px; animation: rise .6s var(--spring) both; }
+    .connect h2 { font-size: 24px; letter-spacing: -.4px; margin: 0 0 8px; }
+    .connect p { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    .connect .row { display: flex; gap: 8px; justify-content: center; }
+    .connect input { width: 230px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.05); outline: 0; }
+    .connect input:focus { border-color: var(--accent); }
+    .connect .btn { height: 38px; }
+    .connect small { display: block; color: var(--muted); margin-top: 16px; font-size: 12px; line-height: 1.5; }
+
+    @media (max-width: 760px) { .hero { flex-direction: column; } .hero .side { width: auto; } .hero h2 { font-size: 26px; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app"></div>
+  <script>
+    const api = window.stratosClasses;
+    const app = document.getElementById('app');
+    let S = null;
+    let got = 0;
+    const PALETTE = ['#7c6cf0', '#e0664f', '#2fa596', '#d9a93c', '#4a8ee6', '#d35aa3', '#62b25b', '#e05252', '#3aa0c8', '#b07ce8'];
+    const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+    const colorOf = (c) => c.cls?.color || PALETTE[hash(c.title) % PALETTE.length];
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const hm = (m) => { const h = Math.floor(m / 60); const mm = String(m % 60).padStart(2, '0'); return `${((h + 11) % 12) + 1}:${mm}`; };
+    const initials = (t) => t.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w) && !/^(and|of|the|to|in)$/i.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+    function bgStyle(c) {
+      const col = colorOf(c);
+      const grad = `radial-gradient(120% 90% at 85% 10%, color-mix(in srgb, ${col} 85%, #fff 15%) 0%, ${col} 35%, color-mix(in srgb, ${col} 55%, #0d0c12) 100%)`;
+      return c.pic ? `background-image: url("${encodeURI(c.pic)}"), ${grad}` : `background-image: ${grad}`;
+    }
+    function dueWhen(t) {
+      const d = new Date(t); const now = new Date();
+      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const diff = Math.round((day(d) - day(now)) / 86400000);
+      const time = d.getHours() === 23 && d.getMinutes() === 59 ? '' : ` ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+      if (t < Date.now()) return { text: diff === 0 ? `Today${time}` : 'Overdue', cls: 'late' };
+      if (diff === 0) return { text: `Today${time}`, cls: 'soon' };
+      if (diff === 1) return { text: `Tomorrow${time}`, cls: 'soon' };
+      if (diff < 7) return { text: d.toLocaleDateString([], { weekday: 'short' }) + time, cls: '' };
+      return { text: d.toLocaleDateString([], { month: 'short', day: 'numeric' }), cls: '' };
+    }
+    const meta = (c) => [c.cls?.teacher, c.cls?.room ? `Room ${c.cls.room}` : c.location, c.section].filter(Boolean).join(' · ');
+    const courseUrl = (c) => `https://${S.host}/course/${c.id}/materials`;
+
+    function subline() {
+      const s = S.school;
+      const date = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+      if (!s) return date;
+      if (s.state === 'off' || !s.dayLabel) return `${date} · No school today${s.nextLabel ? ` · next is ${s.nextLabel}` : ''}`;
+      if (s.state === 'after') return `${date} · ${s.dayLabel} · School's out`;
+      return `${date} · ${s.dayLabel}`;
+    }
+    function heroHtml(c) {
+      const s = S.school;
+      const isNow = c.now;
+      const left = Math.max(0, Math.round((s.seconds - (Date.now() - got) / 1000) / 60));
+      const chip = isNow
+        ? `<span class="live"><span class="dot"></span>Now · ${c.today ? `until ${hm(c.today.end)} · ` : ''}${left} min left</span>`
+        : `<span class="live next"><span class="dot"></span>Up next${c.today ? ` · ${hm(c.today.start)}` : ''}${left && s.state !== 'before' ? ` · in ${left} min` : ''}</span>`;
+      const prog = isNow ? Math.min(1, s.progress + ((Date.now() - got) / 1000) / Math.max(1, (c.today ? (c.today.end - c.today.start) * 60 : 3600))) : 0;
+      const due = c.due.length
+        ? c.due.map((a) => { const w = dueWhen(a.due); return `<div class="due"><b title="${esc(a.title)}">${esc(a.title)}</b><small class="${w.cls}">${esc(w.text)}</small></div>`; }).join('')
+        : '<div class="none">Nothing due in the next two weeks 🎉</div>';
+      return `<div class="hero" data-id="${esc(c.id)}" style="--c:${colorOf(c)}">
+        <div class="bg" style='${bgStyle(c)}'></div>
+        <div class="main">
+          ${chip}
+          <h2>${esc(c.title)}</h2>
+          <div class="meta">${esc(meta(c))}${c.grade ? ` · <b>${esc(c.grade.text)}</b>` : ''}</div>
+          ${isNow ? `<div class="bar"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>` : ''}
+        </div>
+        <div class="side"><h3>Due soon</h3>${due}</div>
+      </div>`;
+    }
+    function cardHtml(c, i) {
+      const s = S.school;
+      let chip = '';
+      if (c.now) chip = '<span class="chip now">Now</span>';
+      else if (c.next) chip = `<span class="chip nextc">Next${c.today ? ` · ${hm(c.today.start)}` : ''}</span>`;
+      else if (c.today) chip = `<span class="chip">${hm(c.today.start)} – ${hm(c.today.end)}</span>`;
+      const nd = c.due[0];
+      const w = nd && dueWhen(nd.due);
+      const past = c.today && s && s.state !== 'before' && !c.now && !c.next && c.today.end * 60 < (new Date().getHours() * 3600 + new Date().getMinutes() * 60);
+      return `<div class="card${past ? ' done-today' : ''}" data-id="${esc(c.id)}" style="--c:${colorOf(c)}; --i:${i}">
+        <div class="bg" style='${bgStyle(c)}'></div>
+        ${c.pic ? '' : `<div class="initials">${esc(initials(c.title))}</div>`}
+        <div class="top">${chip}${c.grade ? `<span class="chip grade" title="${esc(c.grade.period)}">${esc(c.grade.text)}</span>` : ''}<button class="more" title="Match with a class in your schedule"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+        <h2>${esc(c.title)}</h2>
+        <div class="meta">${esc(meta(c)) || '&nbsp;'}</div>
+        ${nd ? `<div class="next-due"><b title="${esc(nd.title)}">${esc(nd.title)}</b><span>${esc(w.text)}${c.dueWeek > 1 ? ` · +${c.dueWeek - 1}` : ''}</span></div>` : ''}
+      </div>`;
+    }
+    const ICON = {
+      refresh: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg>',
+      ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+      dots: '<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    };
+    function render() {
+      closeMenu();
+      if (!S) return;
+      if (!S.connected) {
+        const cols = PALETTE.slice(0, 9);
+        app.innerHTML = `<div class="connect">
+          <div class="art">${cols.map((c, i) => `<i style="background: linear-gradient(135deg, ${c}, color-mix(in srgb, ${c} 50%, #0d0c12)); animation-delay:${i * 50}ms"></i>`).join('')}</div>
+          <h2>Your classes, all in one place</h2>
+          <p>Connect Schoology and every class becomes a card: what's due, your grade, and the class you're in right now at the top.</p>
+          <div class="row"><input id="host" value="${esc(S.host || '')}" placeholder="yourschool.schoology.com" spellcheck="false"><button class="btn primary" id="go">${S.connecting ? 'Connecting…' : 'Connect Schoology'}</button></div>
+          <small>Stratos opens Schoology for you to log in, then reads your personal API key from Schoology's API page<br>and keeps it encrypted on this computer. It's only ever sent to Schoology.</small>
+        </div>`;
+        document.getElementById('go').onclick = async () => { await api.connect(document.getElementById('host').value); };
+        return;
+      }
+      const cards = S.cards || [];
+      const hero = cards.find((c) => c.now) || cards.find((c) => c.next);
+      const rest = cards.filter((c) => c !== hero);
+      const today = rest.filter((c) => c.today);
+      const other = rest.filter((c) => !c.today);
+      const updated = S.at ? `Updated ${new Date(S.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+      let html = `<header>
+        <div><h1>Classes</h1><div class="sub">${esc(subline())}</div></div>
+        <div class="tools">
+          <span class="when">${esc(updated)}</span>
+          <button class="ibtn${S.loading ? ' spin' : ''}" id="refresh" title="Refresh">${ICON.refresh}</button>
+          <button class="btn" id="openSc">${ICON.ext}Schoology</button>
+          <button class="ibtn" id="opts" title="More">${ICON.dots}</button>
+        </div>
+      </header>`;
+      if (S.error === 'auth') html += '<div class="banner"><span>Schoology isn\'t accepting Stratos\' key anymore (it may have been reset).</span><button class="btn primary" id="reconnect">Reconnect</button></div>';
+      else if (S.error) html += `<div class="banner"><span>Couldn't reach Schoology: ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
+      if (!cards.length) {
+        html += S.loading || !S.at ? `<div class="grid">${'<div class="skel"></div>'.repeat(6)}</div>` : '<div class="connect"><h2>No classes found</h2><p>Schoology didn\'t list any courses for this account.</p></div>';
+        app.innerHTML = html; wire(); return;
+      }
+      if (hero) html += heroHtml(hero);
+      if (today.length && other.length) {
+        html += `<h4>Today</h4><div class="grid">${today.map(cardHtml).join('')}</div><h4>${today.length ? 'Other classes' : 'All classes'}</h4><div class="grid">${other.map((c, i) => cardHtml(c, i + today.length)).join('')}</div>`;
+      } else {
+        html += `<div class="grid">${rest.map(cardHtml).join('')}</div>`;
+      }
+      app.innerHTML = html;
+      wire();
+    }
+    function wire() {
+      const on = (id, f) => { const n = document.getElementById(id); if (n) n.onclick = f; };
+      on('refresh', async () => { S.loading = true; render(); S = await api.refresh(); got = Date.now(); render(); });
+      on('retry', async () => { S = await api.refresh(); got = Date.now(); render(); });
+      on('reconnect', () => api.connect(S.host));
+      on('openSc', () => api.open(`https://${S.host}/home`));
+      on('opts', (e) => {
+        e.stopPropagation();
+        openMenu(e.currentTarget, [{ label: 'Disconnect Schoology', run: async () => { if (confirm('Disconnect Schoology? Stratos forgets its key.')) { await api.disconnect(); load(); } } }]);
+      });
+      for (const el of app.querySelectorAll('.card, .hero')) {
+        const c = S.cards.find((x) => x.id === el.dataset.id);
+        el.onclick = (e) => { if (!e.target.closest('.more')) api.open(courseUrl(c)); };
+        const more = el.querySelector('.more');
+        if (more) more.onclick = (e) => { e.stopPropagation(); linkMenu(more, c); };
+        const img = el.querySelector('.bg');
+        if (c.pic) {
+          const probe = new Image();
+          probe.onerror = () => {
+            if (c.pic0 && c.pic !== c.pic0) { c.pic = c.pic0; probe.src = c.pic; } else { c.pic = null; }
+            img.setAttribute('style', bgStyle(c));
+          };
+          probe.src = c.pic;
+        }
+      }
+    }
+    let menuEl = null;
+    function closeMenu() { menuEl?.remove(); menuEl = null; document.querySelectorAll('.more.open').forEach((b) => b.classList.remove('open')); }
+    function openMenu(anchor, items) {
+      closeMenu();
+      menuEl = document.createElement('div');
+      menuEl.className = 'menu';
+      for (const it of items) {
+        if (it.sep) { menuEl.append(document.createElement('hr')); continue; }
+        if (it.title) { const l = document.createElement('div'); l.className = 'lbl'; l.textContent = it.title; menuEl.append(l); continue; }
+        const b = document.createElement('button');
+        if (it.color) { const i = document.createElement('i'); i.style.background = it.color; b.append(i); }
+        b.append(document.createTextNode(it.label));
+        if (it.on) b.className = 'on';
+        b.onclick = (e) => { e.stopPropagation(); closeMenu(); it.run(); };
+        menuEl.append(b);
+      }
+      document.body.append(menuEl);
+      const r = anchor.getBoundingClientRect();
+      const w = menuEl.offsetWidth; const h = menuEl.offsetHeight;
+      menuEl.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+      menuEl.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+      anchor.classList.add('open');
+    }
+    function linkMenu(anchor, c) {
+      const items = [{ title: 'Same class as…' }];
+      for (const k of S.classes) items.push({ label: k.name, color: k.color, on: c.cls?.key === k.key, run: async () => { S = await api.link(c.id, k.key); render(); } });
+      if (!S.classes.length) items.push({ title: 'Set up your schedule in Settings › School first' });
+      items.push({ sep: true });
+      items.push({ label: 'Not in my schedule', on: c.linked && !c.cls, run: async () => { S = await api.link(c.id, '-'); render(); } });
+      if (c.linked) items.push({ label: 'Match automatically', run: async () => { S = await api.link(c.id, null); render(); } });
+      openMenu(anchor, items);
+    }
+    document.addEventListener('click', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
+    addEventListener('scroll', closeMenu, true);
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+
+    async function load() { S = await api.state(); got = Date.now(); render(); }
+    api.onChange(load);
+    load();
+    // Countdown and "now" move on their own; the schedule is asked again every minute.
+    setInterval(() => { if (!menuEl && S?.connected && S.cards?.some((c) => c.now || c.next)) render(); }, 30000);
+    setInterval(() => { if (!menuEl) load(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  </script>
+</body>
+</html>

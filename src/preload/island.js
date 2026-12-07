@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('islandApi', {
   onFocus: (fn) => ipcRenderer.on('focus', (_e, end, len) => fn(end, len)),
   onCalendar: (fn) => ipcRenderer.on('calendar', (_e, c) => fn(c || null)),
   openCalendar: () => ipcRenderer.send('island:calendar'),
+  openClasses: () => ipcRenderer.send('island:classes'),
   taskToggle: (id) => ipcRenderer.send('island:taskToggle', String(id)),
   taskAdd: (title) => ipcRenderer.send('island:taskAdd', String(title || '')),
   onCheer: (fn) => ipcRenderer.on('cheer', () => fn()),

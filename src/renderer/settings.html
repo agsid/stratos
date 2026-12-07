@@ -609,6 +609,10 @@
           <div class="label"><b>Get my Schoology assignments</b><small id="scNote">Log in to Schoology and Stratos finds your calendar link and adds your assignments as tasks.</small></div>
           <div style="display:flex;gap:8px;flex:none"><input class="field" id="scHost" placeholder="wilton.schoology.com" spellcheck="false" style="width:230px"><button class="btn accent" id="scGo">Get assignments</button></div>
         </div>
+        <div class="row">
+          <div class="label"><b>Schoology classes</b><small>Every class as a card, with what's due and your grade. The class you're in now is on top.</small></div>
+          <button class="btn" id="classesOpen" style="flex:none">Open Classes</button>
+        </div>
         <div class="row col">
           <div class="label"><b>Your calendars</b><small>Links stay on this computer. Stratos checks them every 30 minutes.</small></div>
           <div id="calList" style="display:grid;gap:6px"></div>
@@ -1127,6 +1131,7 @@
     });
     $('#calUrl').onkeydown = (e) => { if (e.key === 'Enter') calAdd(); };
     $('#calOpen').onclick = (e) => { e.preventDefault(); api.openCalendar(); };
+    $('#classesOpen').onclick = () => api.openClasses();
     renderCalendars();
     setInterval(() => { if (location.hash === '#calendar') renderCalendars(); }, 60000);
 

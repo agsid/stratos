@@ -6,6 +6,7 @@ const {
 } = require('electron');
 const school = require('./school');
 const calendar = require('./calendar');
+const schoology = require('./schoology');
 const wsIcons = require('../renderer/wsicons.js');
 const passwords = require('./passwords');
 const updater = require('./updater');
@@ -1694,6 +1695,148 @@ function openCalendar() {
   if (existing != null) activate(existing);
   else createTab({ url: 'stratos://calendar/', index: nextIndex() });
 }
+// ---------------------------------------------------------------- Classes (stratos://classes)
+// Your Schoology classes as cards, the one you're in now first (from the school schedule).
+// Connecting: Stratos opens <school>.schoology.com/api, waits while you log in, and reads your
+// personal API key from that page (pressing Reveal / Request if it's hidden). Then it closes
+// the tab: the key is kept encrypted and only used to talk to api.schoology.com.
+let scConnect = null; // { tabId, host, until, clicks, said, busy, timer }
+const SCK_TASKS = {
+  wait: { icon: 'wait', text: 'Opening Schoology…' },
+  login: { icon: 'key', text: 'Log in to Schoology' },
+  key: { icon: 'scan', text: 'Getting your Schoology key…' },
+  press: { icon: 'key', text: 'Press "Request API Keys" on this page' },
+};
+const SC_KEY_JS = (press) => `(() => {
+  const k = document.getElementById('edit-current-key');
+  const s = document.getElementById('edit-current-secret');
+  let uid = null;
+  try { const f = document.querySelector('iframe[src*=session-tracker]'); if (f) uid = new URLSearchParams(f.src.split('?')[1]).get('id'); } catch {}
+  if (k && s && k.value && s.value && !s.value.includes('*')) return { key: k.value.trim(), secret: s.value.trim(), uid };
+  if (${press ? 'true' : 'false'}) {
+    const b = document.getElementById('edit-reveal') || document.getElementById('edit-request');
+    if (b) { b.click(); return { pressed: true }; }
+  }
+  return { none: true, hasButton: !!(document.getElementById('edit-reveal') || document.getElementById('edit-request')) };
+})()`;
+function sayKeyTask(k) { if (scConnect && scConnect.said !== k) { scConnect.said = k; islandTask(SCK_TASKS[k]); } }
+function stopSchoologyConnect(keepTask) {
+  if (!scConnect) return;
+  clearInterval(scConnect.timer);
+  scConnect = null;
+  if (!keepTask) islandTask(null);
+}
+function startSchoologyConnect(input) {
+  const host = schoologyHost(input);
+  if (!host) return { error: 'host' };
+  stopSchoologyConnect();
+  const t = createTab({ url: `https://${host}/api`, index: nextIndex() });
+  ensureView(t);
+  scConnect = { tabId: t.id, host, until: Date.now() + 20 * 60000, clicks: 0, said: '', busy: false, redirected: false, timer: setInterval(checkSchoologyConnect, 1500) };
+  sayKeyTask('wait');
+  return { ok: true, host };
+}
+async function checkSchoologyConnect() {
+  const c = scConnect;
+  if (!c || c.busy) return;
+  const wc = tabs.get(c.tabId)?.view?.webContents;
+  if (!wc || wc.isDestroyed() || Date.now() > c.until) { stopSchoologyConnect(); return; }
+  let url;
+  try { url = new URL(wc.getURL()); } catch { return; }
+  if (wc.isLoading()) return;
+  if (!/(^|\.)schoology\.com$/i.test(url.hostname) || /^\/(login|register)/i.test(url.pathname)) { sayKeyTask('login'); return; }
+  c.busy = true;
+  try {
+    const hasLogin = await wc.executeJavaScript('!!document.querySelector("input[type=password]")').catch(() => false);
+    if (hasLogin) { sayKeyTask('login'); return; }
+    if (!url.pathname.startsWith('/api')) {
+      if (!c.redirected) { c.redirected = true; wc.loadURL(`https://${url.hostname}/api`); }
+      return;
+    }
+    sayKeyTask('key');
+    const r = await wc.executeJavaScript(SC_KEY_JS(c.clicks < 2)).catch(() => null);
+    if (scConnect !== c) return;
+    if (r?.pressed) { c.clicks++; return; }
+    if (r?.none) { if (c.clicks >= 2 || !r.hasButton) sayKeyTask('press'); return; }
+    if (!r?.key) return;
+    try { schoology.save({ key: r.key, secret: r.secret, uid: r.uid, host: url.hostname }); } catch (e) { toast({ type: 'error', title: 'Couldn\'t save your Schoology key', description: e.message }); stopSchoologyConnect(); return; }
+    stopSchoologyConnect();
+    const t = tabs.get(c.tabId);
+    // Don't leave the page with the secret on it open; show the classes there instead.
+    if (t?.view && !t.view.webContents.isDestroyed()) t.view.webContents.loadURL('stratos://classes/');
+    else openClasses();
+    refreshClasses(true);
+  } finally { c.busy = false; }
+}
+function openClasses() {
+  const existing = order.find((id) => tabs.get(id).url.startsWith('stratos://classes'));
+  if (existing != null) activate(existing);
+  else createTab({ url: 'stratos://classes/', index: nextIndex() });
+}
+// Class names differ between PowerSchool and Schoology ("AP Comp Sci A" vs "AP Computer
+// Science A: Section 2"): compare words, letting a short word match the start of a long one.
+const NAME_STOP = new Set(['the', 'of', 'and', 'section', 'sec', 'class', 'course', 'period', 'per', 'block', 'full', 'year', 'semester', 'sem', 's1', 's2', 'q1', 'q2', 'q3', 'q4']);
+const words = (s) => String(s || '').toLowerCase().replace(/\./g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w && !NAME_STOP.has(w) && !/^\d+$/.test(w));
+function nameScore(a, b) {
+  const A = words(a); const B = words(b);
+  if (!A.length || !B.length) return 0;
+  const same = (x, y) => x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x)));
+  const hit = A.filter((x) => B.some((y) => same(x, y))).length;
+  return hit / Math.min(A.length, B.length) - Math.abs(A.length - B.length) * 0.02;
+}
+let classesBusy = null;
+let classesErr = null;
+async function refreshClasses(force) {
+  if (!schoology.connected()) return null;
+  const { at } = schoology.cached();
+  if (!force && Date.now() - at < 5 * 60000) return null;
+  if (classesBusy) return classesBusy;
+  classesBusy = (async () => {
+    try { await schoology.fetchAll(); classesErr = null; } catch (e) { classesErr = e.auth ? 'auth' : e.message; dlog('[classes]', e.message); }
+    classesBusy = null;
+    pushClasses();
+  })();
+  pushClasses();
+  return classesBusy;
+}
+function pushClasses() {
+  for (const id of order) {
+    const t = tabs.get(id);
+    if (t?.url.startsWith('stratos://classes') && t.view && !t.view.webContents.isDestroyed()) t.view.webContents.send('classes-changed');
+  }
+}
+function classesState() {
+  const { at, data } = schoology.cached();
+  const st = schoolState();
+  let sdata = null;
+  try { sdata = settings.school ? schoolData() : null; } catch { /* no schedule */ }
+  const classes = (sdata?.classes || []).filter((c) => c.name && c.key !== 'free').map((c) => ({ key: c.key, name: c.name, teacher: c.teacher || '', room: c.room || '', color: c.colorHex || null }));
+  const links = schoology.links();
+  const todayIdx = new Map();
+  (st?.periods || []).forEach((p, i) => { if (p.classKey && !todayIdx.has(p.classKey)) todayIdx.set(p.classKey, { i, start: p.start, end: p.end }); });
+  const curKey = st?.state === 'in' ? st.current?.classKey : null;
+  const nextKey = ['in', 'between', 'before'].includes(st?.state) ? st.next?.classKey : null;
+  const now = Date.now();
+  const doneIds = new Set(taskList().filter((t) => t.done && t.url).map((t) => (/\/assignment\/(\d+)/.exec(t.url) || [])[1]).filter(Boolean));
+  const cards = (data?.sections || []).map((s) => {
+    let cls = null;
+    if (links[s.id]) cls = classes.find((c) => c.key === links[s.id]) || null;
+    if (!cls && !(s.id in links)) {
+      let best = 0;
+      for (const c of classes) { const sc = Math.max(nameScore(s.title, c.name), nameScore(`${s.title} ${s.section}`, c.name)); if (sc > best && sc >= 0.6) { best = sc; cls = c; } }
+    }
+    const today = cls ? todayIdx.get(cls.key) || null : null;
+    const due = s.due.filter((a) => !doneIds.has(a.id) && a.due > now - 86400000).slice(0, 4);
+    return { ...s, due, dueWeek: s.due.filter((a) => !doneIds.has(a.id) && a.due > now && a.due < now + 7 * 86400000).length, cls, today, now: !!cls && cls.key === curKey, next: !!cls && cls.key === nextKey, linked: s.id in links };
+  });
+  const rank = (c) => (c.now ? -2 : c.next ? -1 : c.today ? c.today.i : 1000);
+  cards.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
+  return {
+    connected: schoology.connected(), host: schoology.host() || schoologyHost(''), at, loading: !!classesBusy, error: classesErr, connecting: !!scConnect,
+    school: st ? { state: st.state, dayLabel: st.dayLabel, seconds: st.seconds, progress: st.progress, current: st.current, next: st.next, nextLabel: st.nextLabel, nextFirst: st.nextFirst } : null,
+    cards, classes,
+  };
+}
 // Settings › Calendar: the list, with the links shortened (they're secret).
 function calendarList() {
   return settings.calendars.map((f) => {
@@ -2045,6 +2188,7 @@ async function importFrom(id, what) {
 
 // ---------------------------------------------------------------- passwords
 passwords.init(path.join(USER, 'passwords.vault'));
+schoology.init(USER);
 // Offers waiting for a click in the island: where they came from, checked again on use.
 let keyringWarned = false;
 function pwAvailable() {
@@ -3111,6 +3255,7 @@ function setupIpc() {
   ipcMain.on('island:findClose', (e) => { if (fromIsland(e)) closeFind(); });
   ipcMain.on('island:zoom', (e, d) => { if (fromIsland(e)) zoom(Number(d) || 0); });
   ipcMain.on('island:calendar', (e) => { if (fromIsland(e)) openCalendar(); });
+  ipcMain.on('island:classes', (e) => { if (fromIsland(e)) openClasses(); });
   ipcMain.on('island:taskToggle', (e, id) => { if (fromIsland(e)) taskToggle(id); });
   ipcMain.on('island:taskAdd', (e, title) => { if (fromIsland(e)) taskAdd(title, null, false); });
   ipcMain.on('island:taskStop', (e) => { if (fromIsland(e)) { stopPowerSchoolImport(); stopSchoologyImport(); islandTask(null); } });
@@ -3282,6 +3427,7 @@ function setupIpc() {
   ipcMain.handle('settings:calEdit', (e, id, a) => (fromSettings(e) ? calendarEdit(String(id), a) : null));
   ipcMain.handle('settings:calRefresh', async (e) => { if (!fromSettings(e)) return null; await refreshCalendars(); return calendarList(); });
   ipcMain.on('settings:openCalendar', (e) => { if (fromSettings(e)) openCalendar(); });
+  ipcMain.on('settings:openClasses', (e) => { if (fromSettings(e)) openClasses(); });
   // The calendar page: everything between two moments (at most ~6 weeks at a time).
   ipcMain.handle('cal:range', (e, from, to) => {
     if (!/^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL())) return null;
@@ -3296,6 +3442,17 @@ function setupIpc() {
   ipcMain.handle('tasks:toggle', (e, id) => (fromCal(e) ? taskToggle(id) : null));
   ipcMain.handle('tasks:remove', (e, id) => (fromCal(e) ? taskRemove(id) : null));
   ipcMain.on('tasks:open', (e, url) => { if (fromCal(e) && /^https:\/\//i.test(String(url))) createTab({ url: String(url), index: nextIndex() }); });
+  // The Classes page.
+  const fromClasses = (e) => /^stratos:\/\/classes(\/|$)/.test(e.sender.getURL());
+  ipcMain.handle('classes:state', (e) => { if (!fromClasses(e)) return null; refreshClasses(false); return classesState(); });
+  ipcMain.handle('classes:refresh', async (e) => { if (!fromClasses(e)) return null; await refreshClasses(true); return classesState(); });
+  ipcMain.handle('classes:connect', (e, host) => (fromClasses(e) || fromSettings(e) ? startSchoologyConnect(String(host || '')) : null));
+  ipcMain.handle('classes:disconnect', (e) => { if (!fromClasses(e) && !fromSettings(e)) return null; schoology.clear(); classesErr = null; pushClasses(); return true; });
+  ipcMain.handle('classes:link', (e, id, key) => { if (!fromClasses(e)) return null; schoology.link(String(id), key ? String(key) : null); return classesState(); });
+  ipcMain.on('classes:open', (e, url) => {
+    if (!fromClasses(e)) return;
+    try { const u = new URL(String(url)); if (u.protocol === 'https:' && /(^|\.)schoology\.com$/i.test(u.hostname)) createTab({ url: u.href, index: nextIndex() }); } catch { /* not a link */ }
+  });
   ipcMain.on('cal:settings', (e) => { if (/^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL())) openSettings('calendar'); });
   ipcMain.handle('settings:schoolGuess', (e) => (fromSettings(e) ? powerSchoolHost('') : null));
 
@@ -3442,6 +3599,7 @@ if (!app.requestSingleInstanceLock()) {
         return f ? net.fetch(pathToFileURL(f).toString()) : new Response('Not found', { status: 404 });
       }
       if (hostname === 'calendar') return net.fetch(pathToFileURL(page('calendar.html')).toString());
+      if (hostname === 'classes') return net.fetch(pathToFileURL(page('classes.html')).toString());
       // the app's own icons (tab favicons for the new tab page and Settings), nothing else
       if (hostname === 'assets') {
         const name = new URL(req.url).pathname.slice(1);
