@@ -224,8 +224,8 @@ function Note({ t, innerRef, onButton }) {
   );
 }
 
-// Class countdown: only when nothing plays. The buddy rides along in the class's colored
-// circle, with the day letter as a little badge; hover or click for the usual home card.
+// Class countdown: only when nothing plays. The buddy takes the letter's place, ringed in
+// the class's color; hover or click for the usual home card.
 function School({ s, now, look, mood }) {
   const left = Math.max(0, s.seconds - (now - s.at) / 1000);
   const mins = Math.ceil(left / 60);
@@ -236,7 +236,6 @@ function School({ s, now, look, mood }) {
       {look
         ? <span className={`sface${mood === 'happy' ? ' hop' : ''}`} style={{ '--c': s.color || '#a78bfa' }}>
             <EyeTracker size={22} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} />
-            {s.dayLabel && <b className="sletter">{s.dayLabel}</b>}
           </span>
         : <span className="sdot" style={{ background: s.color || '#a78bfa' }}>{s.dayLabel}</span>}
       <span className="mt">{s.state === 'in' ? s.name : `${s.name} next`}</span>
