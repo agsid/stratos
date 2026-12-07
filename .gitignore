@@ -1,3 +1,4 @@
 node_modules/
 dist/
 src/renderer/island/island.bundle.*
+src/main/addon-hashes.json

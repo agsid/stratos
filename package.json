@@ -7,10 +7,11 @@
     "build:ui": "esbuild src/renderer/island/island.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outfile=src/renderer/island/island.bundle.js",
     "prestart": "npm run build:ui",
     "start": "electron .",
-    "dist:linux": "npm run build:ui && electron-builder --linux AppImage --publish never",
-    "dist:win": "npm run build:ui && electron-builder --win nsis --x64 --publish never",
+    "dist:linux": "npm run build:ui && node build/pack-addons.js && electron-builder --linux AppImage --publish never",
+    "dist:win": "npm run build:ui && node build/pack-addons.js && electron-builder --win nsis --x64 --publish never",
     "install:linux": "npm run dist:linux && sh build/install-linux.sh",
-    "release": "npm version patch -m 'Stratos %s' && git push --follow-tags"
+    "release": "npm version patch -m 'Stratos %s' && git push --follow-tags",
+    "pack:addons": "node build/pack-addons.js"
   },
   "type": "commonjs",
   "dependencies": {

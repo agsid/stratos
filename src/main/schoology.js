@@ -30,6 +30,7 @@ function save(c) {
 }
 function clear() {
   creds = null;
+  getCache.clear();
   cache = { at: 0, data: null, links: cache.links || {} };
   try { fs.unlinkSync(file); } catch { /* not there */ }
   writeCache();
@@ -54,8 +55,9 @@ async function api(p) {
       url = next.href;
       continue;
     }
-    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Schoology didn\'t accept the key'), { auth: true });
-    if (!r.ok) throw new Error(`Schoology said ${r.status}`);
+    // 401 is a bad key; 403 just means this one thing isn't open to students (or needs a filter).
+    if (r.status === 401) throw Object.assign(new Error('Schoology didn\'t accept the key'), { auth: true });
+    if (!r.ok) throw Object.assign(new Error(`Schoology said ${r.status}`), { status: r.status });
     return r.json();
   }
   throw new Error('Too many redirects');
@@ -85,8 +87,10 @@ function gradeFor(entry) {
   if (!entry) return null;
   const periods = new Map((entry.period || []).map((p) => [String(p.period_id), p.period_title || '']));
   const finals = (entry.final_grade || []).filter((g) => g && g.grade !== null && g.grade !== '' && g.grade !== undefined);
-  // The last graded period is the one going on now (Schoology lists them in order).
-  const g = finals[finals.length - 1];
+  // The last graded period is the one going on now (Schoology lists them in order); the
+  // whole-year "final" entry only when no period has a grade yet.
+  const periodsOnly = finals.filter((g) => String(g.period_id) !== 'final');
+  const g = periodsOnly[periodsOnly.length - 1] || finals[finals.length - 1];
   if (!g) return null;
   const n = Number(g.grade);
   return { value: Number.isFinite(n) ? n : null, text: Number.isFinite(n) ? `${Math.round(n * 10) / 10}%` : String(g.grade).slice(0, 8), period: periods.get(String(g.period_id)) || '' };
@@ -121,12 +125,18 @@ async function fetchAll() {
     pic: stockPic(s.profile_url) ? null : String(s.profile_url).replace('/imagecache/profile_sm/', '/imagecache/profile_reg/'),
     pic0: stockPic(s.profile_url) ? null : String(s.profile_url),
     location: String(s.location || '').trim(),
+    courseId: s.course_id ? String(s.course_id) : null,
   }));
-  let grades = {};
-  try {
-    const g = await api(`users/${uid}/grades`);
-    for (const e of g?.section || []) { const x = gradeFor(e); if (x) grades[String(e.section_id)] = x; }
-  } catch (e) { if (e.auth) throw e; grades = {}; }
+  // Grades are asked for one class at a time (Schoology needs section_id).
+  const grades = {};
+  await Promise.all(sections.map(async (s) => {
+    try {
+      const g = await api(`users/${uid}/grades?section_id=${s.id}`);
+      const e = (g?.section || []).find((x) => String(x.section_id) === s.id) || g?.section?.[0];
+      const x = gradeFor(e);
+      if (x) grades[s.id] = x;
+    } catch (e) { if (e.auth) throw e; }
+  }));
   const now = Date.now();
   const from = now - 3 * 86400000;
   const to = now + 14 * 86400000;
@@ -141,6 +151,40 @@ async function fetchAll() {
   return cache.data;
 }
 const cached = () => ({ at: cache.at, data: cache.data });
+const hidden = () => cache.hidden || [];
+function hide(sectionId, on) {
+  const id = String(sectionId);
+  const h = new Set(cache.hidden || []);
+  if (on) h.add(id); else h.delete(id);
+  cache.hidden = [...h].slice(0, 200);
+  writeCache();
+}
+
+// Read-only access for the Schoology app's pages: only these kinds of paths, GET only.
+const ALLOWED = [
+  /^sections\/\d+$/,
+  /^sections\/\d+\/(assignments|updates|documents|pages|page|discussions|events|grading_categories|grade_items)(\/\d+)?(\/comments)?$/,
+  /^sections\/\d+\/submissions\/\d+\/\d+$/,
+  /^sections\/\d+\/updates\/\d+\/comments$/,
+  /^courses\/\d+\/folder\/\d+$/,
+  /^users\/\d+$/,
+  /^users\/\d+\/(grades|sections|events)$/,
+];
+const QUERY = /^[a-z_]+=[A-Za-z0-9_-]{0,40}$/;
+const getCache = new Map(); // path -> { at, data } (two minutes; 300 entries at most)
+async function get(p, fresh) {
+  const [base, q = ''] = String(p || '').split('?');
+  if (!ALLOWED.some((re) => re.test(base))) throw new Error('Not allowed');
+  if (q && !q.split('&').every((kv) => QUERY.test(kv))) throw new Error('Not allowed');
+  const key = q ? `${base}?${q}` : base;
+  const hit = getCache.get(key);
+  if (!fresh && hit && Date.now() - hit.at < 120000) return hit.data;
+  const data = await api(key);
+  getCache.set(key, { at: Date.now(), data });
+  if (getCache.size > 300) getCache.delete(getCache.keys().next().value);
+  return data;
+}
+async function me() { return { uid: connected() ? await userId() : null, host: host() }; }
 const links = () => cache.links || {};
 function link(sectionId, classKey) {
   cache.links = cache.links || {};
@@ -148,4 +192,4 @@ function link(sectionId, classKey) {
   writeCache();
 }
 
-module.exports = { init, connected, host, save, clear, fetchAll, cached, links, link };
+module.exports = { init, connected, host, save, clear, fetchAll, cached, links, link, hidden, hide, get, me };

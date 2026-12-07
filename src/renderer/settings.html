@@ -610,8 +610,12 @@
           <div style="display:flex;gap:8px;flex:none"><input class="field" id="scHost" placeholder="wilton.schoology.com" spellcheck="false" style="width:230px"><button class="btn accent" id="scGo">Get assignments</button></div>
         </div>
         <div class="row">
-          <div class="label"><b>Schoology classes</b><small>Every class as a card, with what's due and your grade. The class you're in now is on top.</small></div>
-          <button class="btn" id="classesOpen" style="flex:none">Open Classes</button>
+          <div class="label"><b>Schoology app</b><small id="scAppNote">Schoology rebuilt: your classes, assignments, grades and calendar. It's an add-on, downloaded only if you want it.</small></div>
+          <div style="display:flex;gap:8px;flex:none"><button class="btn danger" id="scAppRemove" hidden>Remove</button><button class="btn" id="classesOpen">Open</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Suggest it on schoology.com</b><small>Now and then, when you visit Schoology, Stratos mentions the app.</small></div>
+          <label class="switch"><input type="checkbox" data-key="scPromo"><span></span></label>
         </div>
         <div class="row col">
           <div class="label"><b>Your calendars</b><small>Links stay on this computer. Stratos checks them every 30 minutes.</small></div>
@@ -1132,6 +1136,17 @@
     $('#calUrl').onkeydown = (e) => { if (e.key === 'Enter') calAdd(); };
     $('#calOpen').onclick = (e) => { e.preventDefault(); api.openCalendar(); };
     $('#classesOpen').onclick = () => api.openClasses();
+    const scApp = async () => {
+      const st = await api.addonState('schoology');
+      $('#scAppRemove').hidden = !st?.installed;
+      $('#classesOpen').textContent = st?.installed ? 'Open' : 'Get it';
+    };
+    $('#scAppRemove').onclick = async () => {
+      if (!confirm('Remove the Schoology app? Stratos also forgets your Schoology key. You can get it again any time.')) return;
+      await api.addonRemove('schoology'); scApp();
+    };
+    scApp();
+    addEventListener('focus', scApp);
     renderCalendars();
     setInterval(() => { if (location.hash === '#calendar') renderCalendars(); }, 60000);
 

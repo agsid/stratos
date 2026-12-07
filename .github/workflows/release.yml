@@ -32,6 +32,8 @@ jobs:
         shell: bash
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm run build:ui
+      # Optional add-ons (the Schoology app) are packed apart; the app only knows their hashes.
+      - run: node build/pack-addons.js
       - run: npx electron-builder ${{ matrix.target }} --publish never
       - uses: actions/upload-artifact@v4
         with:
@@ -41,6 +43,7 @@ jobs:
             dist/*.exe.blockmap
             dist/*.AppImage
             dist/latest*.yml
+            dist/*.addon.json
           if-no-files-found: error
 
   publish:

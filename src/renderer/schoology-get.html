@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Schoology</title>
+  <link rel="icon" href="stratos://assets/icon.png">
+  <style>
+    :root { --bg: #131217; --fg: #eeedf3; --muted: rgba(238,237,243,.58); --line: rgba(255,255,255,.08); --accent: #85B7EB; --spring: cubic-bezier(.2,1.3,.4,1); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { font: 14px/1.5 "Inter", system-ui, sans-serif; color: var(--fg); background: var(--bg); display: grid; place-items: center; min-height: 100vh; padding: 40px 24px; }
+    .box { max-width: 560px; text-align: center; }
+    .art { position: relative; height: 170px; margin: 0 auto 30px; width: 340px; }
+    .art div { position: absolute; width: 150px; height: 96px; border-radius: 16px; box-shadow: 0 18px 40px -18px rgba(0,0,0,.8); animation: in .7s var(--spring) both; overflow: hidden; }
+    .art div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,10,14,.75), transparent 60%); }
+    .art b { position: absolute; left: 12px; bottom: 10px; z-index: 1; font-size: 13px; }
+    .art i { position: absolute; left: 12px; top: 10px; z-index: 1; font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #4ade80; color: #062b14; }
+    @keyframes in { from { opacity: 0; transform: translateY(14px) rotate(var(--r)) scale(.92); } }
+    h1 { font-size: 28px; letter-spacing: -.6px; margin: 0 0 10px; }
+    p { color: var(--muted); margin: 0 0 22px; font-size: 15px; }
+    ul { list-style: none; padding: 0; margin: 0 auto 26px; display: grid; gap: 8px; text-align: left; max-width: 400px; }
+    li { display: flex; gap: 10px; align-items: flex-start; }
+    li svg { flex: none; width: 18px; height: 18px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    button { font: inherit; height: 42px; padding: 0 22px; border-radius: 12px; border: 0; background: var(--accent); color: #0b1020; font-weight: 700; cursor: pointer; transition: transform .3s var(--spring), filter .15s; }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: scale(.96); }
+    button:disabled { opacity: .7; cursor: default; }
+    small { display: block; color: var(--muted); margin-top: 14px; font-size: 12px; }
+    .err { color: #f87171; margin-top: 12px; min-height: 1em; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="art">
+      <div style="--r:-8deg; left:10px; top:40px; transform: rotate(-8deg); background: linear-gradient(135deg,#7c6cf0,#3b2f8f); animation-delay:.05s"><b>AP Calculus</b></div>
+      <div style="--r:7deg; right:10px; top:44px; transform: rotate(7deg); background: linear-gradient(135deg,#2fa596,#155a52); animation-delay:.12s"><b>Chemistry</b></div>
+      <div style="--r:-1deg; left:95px; top:8px; transform: rotate(-1deg); background: linear-gradient(135deg,#e0664f,#7a2a1c); animation-delay:.2s"><i>NOW</i><b>English 11</b></div>
+    </div>
+    <h1>Schoology, rebuilt for Stratos</h1>
+    <p>A faster, cleaner way to use Schoology, right in your browser.</p>
+    <ul>
+      <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Every class as a card, with the one you're in right now on top</span></li>
+      <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Assignments with what's due, what you turned in and your score</span></li>
+      <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Grades by class, category and assignment, plus your calendar</span></li>
+    </ul>
+    <button id="get">Get the Schoology app</button>
+    <small>It's an add-on, so it's only downloaded if you want it. You can remove it in Settings › Calendar.</small>
+    <div class="err" id="err"></div>
+  </div>
+  <script>
+    const api = window.stratosClasses;
+    const btn = document.getElementById('get');
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = 'Getting it…';
+      document.getElementById('err').textContent = '';
+      const r = await api.install();
+      if (r?.ok) { location.reload(); return; }
+      btn.disabled = false; btn.textContent = 'Try again';
+      document.getElementById('err').textContent = r?.error || 'Something went wrong.';
+    };
+    api.addon().then((s) => { if (s?.installed) location.reload(); });
+  </script>
+</body>
+</html>

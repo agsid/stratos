@@ -111,6 +111,9 @@ if (location.href.startsWith('stratos://settings')) {
     calRefresh: () => ipcRenderer.invoke('settings:calRefresh'),
     openCalendar: () => ipcRenderer.send('settings:openCalendar'),
     openClasses: () => ipcRenderer.send('settings:openClasses'),
+    addonState: (name) => ipcRenderer.invoke('addons:state', String(name)),
+    addonInstall: (name) => ipcRenderer.invoke('addons:install', String(name)),
+    addonRemove: (name) => ipcRenderer.invoke('addons:remove', String(name)),
   });
 }
 
@@ -128,16 +131,23 @@ if (location.href.startsWith('stratos://calendar')) {
   });
 }
 
-// The Classes page (stratos://classes): Schoology classes as cards.
-if (location.href.startsWith('stratos://classes')) {
+// The Schoology app (stratos://schoology, an add-on) and its download page.
+if (/^stratos:\/\/(schoology|classes)(\/|$)/.test(location.href)) {
   contextBridge.exposeInMainWorld('stratosClasses', {
     state: () => ipcRenderer.invoke('classes:state'),
     refresh: () => ipcRenderer.invoke('classes:refresh'),
     connect: (host) => ipcRenderer.invoke('classes:connect', String(host || '')),
     disconnect: () => ipcRenderer.invoke('classes:disconnect'),
     link: (id, key) => ipcRenderer.invoke('classes:link', String(id), key ? String(key) : null),
+    hide: (id, on) => ipcRenderer.invoke('classes:hide', String(id), !!on),
+    me: () => ipcRenderer.invoke('classes:me'),
+    get: (path, fresh) => ipcRenderer.invoke('classes:get', String(path || ''), !!fresh),
     open: (url) => ipcRenderer.send('classes:open', String(url || '')),
+    side: (url) => ipcRenderer.send('classes:side', String(url || '')),
     onChange: (fn) => ipcRenderer.on('classes-changed', () => fn()),
+    addon: () => ipcRenderer.invoke('addons:state', 'schoology'),
+    install: () => ipcRenderer.invoke('addons:install', 'schoology'),
+    uninstall: () => ipcRenderer.invoke('addons:remove', 'schoology'),
   });
 }
 
