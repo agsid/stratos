@@ -1698,26 +1698,34 @@ function openCalendar() {
 // ---------------------------------------------------------------- Classes (stratos://classes)
 // Your Schoology classes as cards, the one you're in now first (from the school schedule).
 // Connecting: Stratos opens <school>.schoology.com/api, waits while you log in, and reads your
-// personal API key from that page (pressing Reveal / Request if it's hidden). Then it closes
-// the tab: the key is kept encrypted and only used to talk to api.schoology.com.
-let scConnect = null; // { tabId, host, until, clicks, said, busy, timer }
+// personal API key from that page once you've revealed it (that's behind a captcha, so it's
+// your click). Then it closes the tab: the key is kept encrypted and only used to talk to
+// api.schoology.com.
+let scConnect = null; // { tabId, host, until, said, busy, redirected, timer }
 const SCK_TASKS = {
   wait: { icon: 'wait', text: 'Opening Schoology…' },
   login: { icon: 'key', text: 'Log in to Schoology' },
   key: { icon: 'scan', text: 'Getting your Schoology key…' },
-  press: { icon: 'key', text: 'Press "Request API Keys" on this page' },
+  press: { icon: 'key', text: 'Check "I am human", then press Reveal Existing Secret' },
+  request: { icon: 'key', text: 'Check "I am human", then press Request API Key' },
 };
-const SC_KEY_JS = (press) => `(() => {
-  const k = document.getElementById('edit-current-key');
-  const s = document.getElementById('edit-current-secret');
+// Only reads the page. Revealing the secret is behind a captcha, so you press Reveal yourself;
+// Stratos never presses "Request NEW API Key" or "Revoke" (that would break other apps' keys).
+const SC_KEY_JS = `(() => {
+  const byLabel = (re) => {
+    for (const l of document.querySelectorAll('label')) {
+      if (!re.test(l.textContent || '')) continue;
+      const i = (l.htmlFor && document.getElementById(l.htmlFor)) || l.parentElement?.querySelector('input');
+      if (i) return i;
+    }
+    return null;
+  };
+  const k = document.getElementById('edit-current-key') || byLabel(/consumer key/i);
+  const s = document.getElementById('edit-current-secret') || byLabel(/consumer secret/i);
   let uid = null;
   try { const f = document.querySelector('iframe[src*=session-tracker]'); if (f) uid = new URLSearchParams(f.src.split('?')[1]).get('id'); } catch {}
   if (k && s && k.value && s.value && !s.value.includes('*')) return { key: k.value.trim(), secret: s.value.trim(), uid };
-  if (${press ? 'true' : 'false'}) {
-    const b = document.getElementById('edit-reveal') || document.getElementById('edit-request');
-    if (b) { b.click(); return { pressed: true }; }
-  }
-  return { none: true, hasButton: !!(document.getElementById('edit-reveal') || document.getElementById('edit-request')) };
+  return { none: true, hasKey: !!(k && k.value) };
 })()`;
 function sayKeyTask(k) { if (scConnect && scConnect.said !== k) { scConnect.said = k; islandTask(SCK_TASKS[k]); } }
 function stopSchoologyConnect(keepTask) {
@@ -1732,7 +1740,7 @@ function startSchoologyConnect(input) {
   stopSchoologyConnect();
   const t = createTab({ url: `https://${host}/api`, index: nextIndex() });
   ensureView(t);
-  scConnect = { tabId: t.id, host, until: Date.now() + 20 * 60000, clicks: 0, said: '', busy: false, redirected: false, timer: setInterval(checkSchoologyConnect, 1500) };
+  scConnect = { tabId: t.id, host, until: Date.now() + 20 * 60000, said: '', busy: false, redirected: false, timer: setInterval(checkSchoologyConnect, 1500) };
   sayKeyTask('wait');
   return { ok: true, host };
 }
@@ -1753,13 +1761,14 @@ async function checkSchoologyConnect() {
       if (!c.redirected) { c.redirected = true; wc.loadURL(`https://${url.hostname}/api`); }
       return;
     }
-    sayKeyTask('key');
-    const r = await wc.executeJavaScript(SC_KEY_JS(c.clicks < 2)).catch(() => null);
+    if (!c.said || c.said === 'wait' || c.said === 'login') sayKeyTask('key');
+    const r = await wc.executeJavaScript(SC_KEY_JS).catch(() => null);
     if (scConnect !== c) return;
-    if (r?.pressed) { c.clicks++; return; }
-    if (r?.none) { if (c.clicks >= 2 || !r.hasButton) sayKeyTask('press'); return; }
+    if (r?.none) { sayKeyTask(r.hasKey ? 'press' : 'request'); return; }
     if (!r?.key) return;
-    try { schoology.save({ key: r.key, secret: r.secret, uid: r.uid, host: url.hostname }); } catch (e) { toast({ type: 'error', title: 'Couldn\'t save your Schoology key', description: e.message }); stopSchoologyConnect(); return; }
+    // Links to courses use your school's address; the key page may be on plain schoology.com.
+    const site = /^(www\.|app\.)?schoology\.com$/i.test(c.host) ? url.hostname : c.host;
+    try { schoology.save({ key: r.key, secret: r.secret, uid: r.uid, host: site }); } catch (e) { toast({ type: 'error', title: 'Couldn\'t save your Schoology key', description: e.message }); stopSchoologyConnect(); return; }
     stopSchoologyConnect();
     const t = tabs.get(c.tabId);
     // Don't leave the page with the secret on it open; show the classes there instead.

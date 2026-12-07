@@ -207,7 +207,7 @@
           <h2>Your classes, all in one place</h2>
           <p>Connect Schoology and every class becomes a card: what's due, your grade, and the class you're in right now at the top.</p>
           <div class="row"><input id="host" value="${esc(S.host || '')}" placeholder="yourschool.schoology.com" spellcheck="false"><button class="btn primary" id="go">${S.connecting ? 'Connecting…' : 'Connect Schoology'}</button></div>
-          <small>Stratos opens Schoology for you to log in, then reads your personal API key from Schoology's API page<br>and keeps it encrypted on this computer. It's only ever sent to Schoology.</small>
+          <small>Stratos opens Schoology's API page. Log in, check "I am human" and press <b>Reveal Existing Secret</b>:<br>Stratos reads your key, closes the page and keeps the key encrypted on this computer. It's only ever sent to Schoology.</small>
         </div>`;
         document.getElementById('go').onclick = async () => { await api.connect(document.getElementById('host').value); };
         return;
