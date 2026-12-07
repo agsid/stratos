@@ -160,14 +160,115 @@ VIEWS.assignment = async (el, [sid, aid]) => {
       <h1>${esc(a.title || 'Assignment')}</h1>
       <div class="chips"><span class="${!sc && !revs.length ? w.cls : ''}">${due ? `Due ${esc(w.text)}${due >= dayStart(Date.now()) && due - Date.now() < 7 * 86400000 ? ` · ${esc(new Date(due).toLocaleDateString([], { month: 'short', day: 'numeric' }))}` : ''}` : 'No due date'}</span>${a.max_points ? `<span>${+a.max_points} points</span>` : ''}${a.type && a.type !== 'assignment' ? `<span>${esc(a.type)}</span>` : ''}${status}</div></div>
     <div class="acols"><div>${desc}
-      ${cl.length ? `<h4>Comments · ${cl.length}</h4><div class="panel">${cl.map((x, i) => `<div class="comment">${avatar(users[i])}<div class="body"><b>${esc(nameOf(users[i]))}</b><small>${esc(ago(unix(x.created)))}</small><div class="rich">${rich(x.comment)}</div></div></div>`).join('')}</div>` : ''}
+      ${comments ? `<h4>Comments${cl.length ? ` · ${cl.length}` : ''}</h4><div class="panel">${cl.map((x, i) => `<div class="comment">${avatar(users[i])}<div class="body"><b>${esc(nameOf(users[i]))}</b><small>${esc(ago(unix(x.created)))}</small><div class="rich">${rich(x.comment)}</div></div></div>`).join('')}
+        <div class="say"><textarea id="cText" rows="1" placeholder="Add a comment…"></textarea><button class="btn" id="cPost">Post</button></div></div>` : ''}
     </div><aside>
       <div class="panel"><h3>Grade</h3>${sc ? `<div class="score"><b style="color:${gradeColor(sc.pct)}">${esc(sc.text)}</b><small>${sc.pct != null ? `${sc.pct}%` : ''}</small></div>` : '<div class="note">Not graded yet</div>'}${g?.comment ? `<div class="rich" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"><small style="color:var(--muted)">Teacher's comment</small><div>${rich(g.comment)}</div></div>` : ''}</div>
-      ${Number(a.allow_dropbox) === 1 ? `<div class="panel"><h3>Your work</h3>${revs.length ? revs.map((r, i) => `<div class="att" data-file="1">${ICON.assignment}<span>${i === 0 ? 'Latest' : `Revision ${revs.length - i}`} · ${esc(ago(unix(r.created)))}${Number(r.late) === 1 ? ' · late' : ''}</span></div>`).join('') : '<div class="note">Nothing turned in yet.</div>'}
-        <button class="btn primary" data-side style="width:100%;justify-content:center;margin-top:10px" data-href="https://${esc(S.host)}/assignment/${esc(aid)}">${ICON.ext}${revs.length ? 'Open in Schoology' : 'Turn in on Schoology'}</button></div>` : `<button class="btn" style="justify-content:center" data-href="https://${esc(S.host)}/assignment/${esc(aid)}">${ICON.ext}Open in Schoology</button>`}
+      ${Number(a.allow_dropbox) === 1 ? workPanel(a, revs) : `<button class="btn" style="justify-content:center" data-href="https://${esc(S.host)}/assignment/${esc(aid)}">${ICON.ext}Open in Schoology</button>`}
     </aside></div>`;
   wireGo(el);
+  if (Number(a.allow_dropbox) === 1) wireWork(el, sid, aid, a);
+  wireComment(el, sid, aid);
 };
+
+// ---------------------------------------------------------------- turning work in
+// Google Docs you start or copy open beside the assignment; once one is open there it can be
+// turned in (as a PDF of the doc, or as its link). Files and a written answer work too.
+const GDOC_RE = /^https:\/\/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]{20,})/;
+const GKIND = { document: 'Google Doc', presentation: 'Google Slides', spreadsheets: 'Google Sheets' };
+function templateOf(a) {
+  for (const l of a.attachments?.links?.link || []) { const m = GDOC_RE.exec(l.url || ''); if (m) return { kind: m[1], id: m[2], title: l.title || GKIND[m[1]] }; }
+  return null;
+}
+function workPanel(a, revs) {
+  const locked = Number(a.dropbox_locked) === 1;
+  const tpl = templateOf(a);
+  const list = revs.length ? revs.map((r, i) => `<div class="att" data-file="1">${ICON.assignment}<span>${i === 0 ? 'Turned in' : `Earlier (${revs.length - i})`} · ${esc(ago(unix(r.created)))}${Number(r.late) === 1 ? ' · late' : ''}</span></div>`).join('') : '<div class="note" style="padding:8px">Nothing turned in yet.</div>';
+  if (locked) return `<div class="panel"><h3>Your work</h3>${list}<div class="note">Turning in is closed for this assignment.</div></div>`;
+  return `<div class="panel work"><h3>Your work</h3>${list}
+    <div id="wkDoc"></div>
+    <div class="wkbtns">
+      ${tpl ? `<button class="btn" id="wkCopy">${ICON.document}Make my copy of “${esc(tpl.title)}”</button>` : ''}
+      <button class="btn" id="wkNew">${ICON.page}Start a Google Doc</button>
+      <button class="btn" id="wkFile">${ICON.file}Upload files</button>
+      <button class="btn" id="wkText">${ICON.pencil || ICON.page}Write an answer</button>
+    </div>
+    <div id="wkWrite" hidden><textarea id="wkBody" rows="5" placeholder="Your answer…"></textarea><button class="btn primary full" id="wkSendText">Turn in answer</button></div>
+    <input type="file" id="wkPick" multiple hidden>
+    <div class="wkmsg" id="wkMsg"></div>
+  </div>`;
+}
+function wireWork(el, sid, aid, a) {
+  const gid = a.grade_item_id;
+  const msg = (t, bad) => { const m = el.querySelector('#wkMsg'); if (m) { m.textContent = t; m.className = `wkmsg${bad ? ' bad' : ''}`; } };
+  const busy = (on) => el.querySelectorAll('.work button').forEach((b) => { b.disabled = on; });
+  const done = async (r, what) => {
+    busy(false);
+    if (r?.ok) { msg(`Turned in ${what} ✓`); fresh = true; setTimeout(() => render(true), 900); return; }
+    msg(r?.error === 'auth' ? 'Schoology isn\'t accepting Stratos\' key. Reconnect from the menu.' : `Couldn't turn it in: ${r?.error || 'no answer'}. You can still turn it in on Schoology.`, true);
+  };
+  const title = a.title || 'Assignment';
+  const tpl = templateOf(a);
+  el.querySelector('#wkCopy')?.addEventListener('click', () => api.side(`https://docs.google.com/${tpl.kind}/d/${tpl.id}/copy?title=${encodeURIComponent(`${title} - ${tpl.title}`)}`));
+  el.querySelector('#wkNew')?.addEventListener('click', () => api.side(`https://docs.google.com/document/create?title=${encodeURIComponent(title)}`));
+  el.querySelector('#wkText')?.addEventListener('click', () => { const w = el.querySelector('#wkWrite'); w.hidden = !w.hidden; if (!w.hidden) el.querySelector('#wkBody').focus(); });
+  el.querySelector('#wkSendText')?.addEventListener('click', async () => {
+    const body = el.querySelector('#wkBody').value.trim();
+    if (!body) return;
+    if (!confirm(`Turn in your written answer for "${title}"? Your teacher will see it.`)) return;
+    busy(true); msg('Turning it in…');
+    done(await api.submit(sid, gid, { kind: 'text', body: esc(body).replace(/\n/g, '<br>') }), 'your answer');
+  });
+  el.querySelector('#wkFile')?.addEventListener('click', () => el.querySelector('#wkPick').click());
+  el.querySelector('#wkPick')?.addEventListener('change', async (e) => {
+    const picked = [...e.target.files];
+    e.target.value = '';
+    if (!picked.length) return;
+    if (!confirm(`Turn in ${picked.length === 1 ? `"${picked[0].name}"` : `${picked.length} files`} for "${title}"? Your teacher will see ${picked.length === 1 ? 'it' : 'them'}.`)) return;
+    busy(true); msg('Uploading…');
+    const files = await Promise.all(picked.map(async (f) => ({ name: f.name, mime: f.type || 'application/octet-stream', data: new Uint8Array(await f.arrayBuffer()) })));
+    done(await api.submit(sid, gid, { kind: 'files', files }), picked.length === 1 ? picked[0].name : `${picked.length} files`);
+  });
+  // Watch for a Google Doc open beside this page.
+  let last = '';
+  const tick = async () => {
+    if (!el.isConnected) return;
+    const m = await api.mate();
+    const box = el.querySelector('#wkDoc');
+    const key = m?.gdoc ? `${m.url}|${m.title}` : '';
+    if (box && key !== last) {
+      last = key;
+      box.innerHTML = m?.gdoc ? `<div class="wkdoc"><span class="ic">${ICON.document}</span><div><b>${esc(m.title || GKIND[m.gdoc])}</b><small>${esc(GKIND[m.gdoc])} open beside this page</small></div></div>
+        <div class="wkbtns two"><button class="btn primary" id="wkPdf">Turn in as PDF</button><button class="btn" id="wkLink">Turn in link</button></div>` : '';
+      box.querySelector('#wkPdf')?.addEventListener('click', async () => {
+        if (!confirm(`Turn in "${m.title || 'your doc'}" as a PDF for "${title}"? Your teacher will see it as it is right now.`)) return;
+        busy(true); msg('Saving your doc as a PDF and turning it in…');
+        done(await api.submit(sid, gid, { kind: 'gdoc', as: 'pdf', url: m.url, title: m.title }), `"${m.title || 'your doc'}"`);
+      });
+      box.querySelector('#wkLink')?.addEventListener('click', async () => {
+        if (!confirm(`Turn in a link to "${m.title || 'your doc'}" for "${title}"? Make sure your teacher can open it (Share in Google Docs).`)) return;
+        busy(true); msg('Turning it in…');
+        done(await api.submit(sid, gid, { kind: 'gdoc', as: 'link', url: m.url, title: m.title }), 'the link');
+      });
+    }
+    setTimeout(tick, 2000);
+  };
+  setTimeout(tick, 300);
+}
+function wireComment(el, sid, aid) {
+  const t = el.querySelector('#cText');
+  if (!t) return;
+  t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = `${Math.min(160, t.scrollHeight)}px`; });
+  el.querySelector('#cPost').addEventListener('click', async () => {
+    const text = t.value.trim();
+    if (!text) return;
+    const b = el.querySelector('#cPost');
+    b.disabled = true;
+    const r = await api.comment(sid, aid, text);
+    b.disabled = false;
+    if (r?.ok) { fresh = true; render(true); } else alert(`Couldn't post: ${r?.error || 'no answer'}`);
+  });
+}
 
 // ---------------------------------------------------------------- pages, documents, discussions
 VIEWS.item = async (el, [sid, kind, id]) => {

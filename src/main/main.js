@@ -3511,6 +3511,51 @@ function setupIpc() {
     const t = createTab({ url: u.href, index: order.indexOf(me.id) + 1, activate: false });
     split(t.id, me.id);
   });
+  // The doc open beside an assignment (split view), so the page can offer to turn it in.
+  const GDOC = /^https:\/\/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]{20,})/;
+  ipcMain.handle('classes:mate', (e) => {
+    if (!fromClasses(e)) return null;
+    const m = splitMate(wcToTab.get(e.sender.id));
+    if (!m) return null;
+    const url = m.view && !m.view.webContents.isDestroyed() ? m.view.webContents.getURL() : m.url;
+    const g = GDOC.exec(url || '');
+    return { url, title: (m.title || '').replace(/ - Google (Docs|Slides|Sheets)$/, ''), gdoc: g ? g[1] : null };
+  });
+  // Turning work in. Every call comes after the page asked you to confirm.
+  ipcMain.handle('classes:submit', async (e, sid, gid, req) => {
+    if (!fromClasses(e) || !req || typeof req !== 'object') return null;
+    try {
+      let out;
+      if (req.kind === 'text') out = await schoology.submit(sid, gid, 'text', { body: String(req.body || '') });
+      else if (req.kind === 'files') {
+        const files = (Array.isArray(req.files) ? req.files : []).slice(0, 10).map((f) => ({ name: String(f.name || 'file').slice(0, 200), mime: String(f.mime || 'application/octet-stream').slice(0, 100), bytes: Buffer.from(f.data || []) }));
+        if (!files.length || files.some((f) => !f.bytes.length) || files.reduce((n, f) => n + f.bytes.length, 0) > 100 * 1024 * 1024) throw new Error('Pick files up to 100 MB in total');
+        out = await schoology.submit(sid, gid, 'file', { files });
+      } else if (req.kind === 'gdoc') {
+        const g = GDOC.exec(String(req.url || ''));
+        if (!g) throw new Error('That isn\'t a Google Docs, Slides or Sheets link');
+        const title = String(req.title || 'My work').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'My work';
+        if (req.as === 'link') {
+          const safe = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+          out = await schoology.submit(sid, gid, 'text', { body: `<p><a href="${safe(g[0])}">${safe(title)}</a></p>` });
+        } else {
+          // A PDF of the doc as it is now, exported with your Google login in Stratos.
+          const exp = g[1] === 'presentation' ? `${g[0]}/export/pdf` : `${g[0]}/export?format=pdf`;
+          const r = await session.defaultSession.fetch(exp);
+          if (!r.ok || !/pdf/i.test(r.headers.get('content-type') || '')) throw new Error('Couldn\'t export the doc. Are you logged in to Google in Stratos, and can you open it?');
+          const bytes = Buffer.from(await r.arrayBuffer());
+          if (bytes.length > 100 * 1024 * 1024) throw new Error('The PDF is too big');
+          out = await schoology.submit(sid, gid, 'file', { files: [{ name: `${title}.pdf`, mime: 'application/pdf', bytes }] });
+        }
+      } else throw new Error('Unknown kind');
+      pushClasses();
+      return { ok: true, revision: out?.revision?.[0] || null };
+    } catch (err) { dlog('[submit]', err.message); return { error: err.auth ? 'auth' : err.message }; }
+  });
+  ipcMain.handle('classes:comment', async (e, sid, aid, text) => {
+    if (!fromClasses(e) || !String(text || '').trim()) return null;
+    try { return { ok: true, comment: await schoology.comment(sid, aid, String(text).trim()) }; } catch (err) { return { error: err.auth ? 'auth' : err.message }; }
+  });
   ipcMain.on('classes:open', (e, url) => {
     if (!fromClasses(e)) return;
     // Links in your classes (Schoology pages, or sites a teacher linked) open in a new tab.

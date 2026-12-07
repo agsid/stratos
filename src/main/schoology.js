@@ -37,14 +37,16 @@ function clear() {
 }
 function writeCache() { if (cacheFile) fs.promises.writeFile(cacheFile, JSON.stringify(cache)).catch(() => {}); }
 
+const crypto = require('crypto');
 const nonce = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
 function auth() {
   const enc = encodeURIComponent;
   return `OAuth realm="Schoology%20API", oauth_consumer_key="${enc(creds.key)}", oauth_signature_method="PLAINTEXT", `
     + `oauth_timestamp="${Math.floor(Date.now() / 1000)}", oauth_nonce="${nonce()}", oauth_version="1.0", oauth_signature="${enc(creds.secret)}%26"`;
 }
-async function api(p) {
+async function api(p, opt = {}) {
   if (!connected()) throw Object.assign(new Error('Not connected'), { auth: true });
+  if (opt.method && opt.method !== 'GET') return send(API + p, opt);
   // Schoology answers some calls (users/me) with a redirect; follow it by hand so every hop is signed.
   let url = API + p;
   for (let hop = 0; hop < 3; hop++) {
@@ -61,6 +63,55 @@ async function api(p) {
     return r.json();
   }
   throw new Error('Too many redirects');
+}
+
+// Writes (turning work in, comments): no redirects followed, JSON (or raw bytes) in.
+async function send(url, { method, json, bytes, mime }) {
+  const headers = { Authorization: auth(), Accept: 'application/json' };
+  let body;
+  if (bytes) { body = bytes; headers['Content-Type'] = mime || 'application/octet-stream'; } else { body = JSON.stringify(json || {}); headers['Content-Type'] = 'application/json'; }
+  const r = await net.fetch(url, { method, headers, body, redirect: 'error' });
+  if (r.status === 401) throw Object.assign(new Error('Schoology didn\'t accept the key'), { auth: true });
+  if (!r.ok) {
+    let why = '';
+    try { why = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); } catch { /* none */ }
+    throw Object.assign(new Error(why || `Schoology said ${r.status}`), { status: r.status });
+  }
+  const text = await r.text();
+  try { return text ? JSON.parse(text) : {}; } catch { return {}; }
+}
+// Schoology's three-step upload: say what's coming, send the bytes, get a file id back.
+async function upload(filename, bytes, mime) {
+  const md5 = crypto.createHash('md5').update(bytes).digest('hex');
+  const meta = await send(`${API}upload`, { method: 'POST', json: { filename, filesize: bytes.length, md5_checksum: md5 } });
+  let loc;
+  try { loc = new URL(String(meta.upload_location || '')); } catch { throw new Error('Schoology didn\'t give an upload address'); }
+  if (loc.hostname !== 'api.schoology.com') throw new Error('Unexpected upload address');
+  loc.protocol = 'https:';
+  const f = await send(loc.href, { method: 'PUT', bytes, mime });
+  return String(f?.id || meta.id);
+}
+// Turn in work. kind: 'text' (body: HTML), 'file' (files: [{ name, mime, bytes }]).
+async function submit(sectionId, gradeItemId, kind, payload) {
+  const sid = String(sectionId); const gid = String(gradeItemId);
+  if (!/^\d+$/.test(sid) || !/^\d+$/.test(gid)) throw new Error('Bad assignment');
+  let out;
+  if (kind === 'text') out = await send(`${API}sections/${sid}/submissions/${gid}/create`, { method: 'POST', json: { body: String(payload.body || '').slice(0, 60000) } });
+  else if (kind === 'file') {
+    const ids = [];
+    for (const f of payload.files.slice(0, 10)) ids.push(await upload(f.name, f.bytes, f.mime));
+    out = await send(`${API}sections/${sid}/submissions/${gid}/file`, { method: 'POST', json: { 'file-attachment': { id: ids } } });
+  } else throw new Error('Unknown kind');
+  for (const k of [...getCache.keys()]) if (k.startsWith(`sections/${sid}/submissions/${gid}/`)) getCache.delete(k);
+  return out;
+}
+async function comment(sectionId, assignmentId, text) {
+  const sid = String(sectionId); const aid = String(assignmentId);
+  if (!/^\d+$/.test(sid) || !/^\d+$/.test(aid)) throw new Error('Bad assignment');
+  const uid = await userId();
+  const out = await send(`${API}sections/${sid}/assignments/${aid}/comments`, { method: 'POST', json: { uid: String(uid), comment: String(text).slice(0, 5000) } });
+  getCache.delete(`sections/${sid}/assignments/${aid}/comments`);
+  return out;
 }
 
 async function userId() {
@@ -192,4 +243,4 @@ function link(sectionId, classKey) {
   writeCache();
 }
 
-module.exports = { init, connected, host, save, clear, fetchAll, cached, links, link, hidden, hide, get, me };
+module.exports = { init, connected, host, save, clear, fetchAll, cached, links, link, hidden, hide, get, me, submit, comment };

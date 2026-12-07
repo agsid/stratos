@@ -3,6 +3,19 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.5
+- The Schoology app: Schoology rebuilt inside Stratos. Your classes as cards (the one
+  you're in now on top, hide the ones you don't need), with your calendar and grades
+  beside them. Each class has its assignments, materials, updates and grades by category;
+  each assignment has its instructions, attachments, comments, your grade and your work.
+- Turn work in from Stratos: start a Google Doc (or make your copy of the teacher's) beside
+  the assignment, then turn it in as a PDF or a link. Upload files or write an answer too.
+- Google Docs, files and links from an assignment open beside it in split view.
+- It's an add-on: Stratos only downloads it if you want it (and checks it's the real one).
+  Remove it any time in Settings › Calendar.
+- Connecting Schoology: check "I am human" and Stratos does the rest.
+- Fixed the Classes page saying Schoology rejected the key when it hadn't.
+
 ## 1.3.4
 - Classes: your Schoology classes as cards, each with its course picture, what's due soon
   and your grade. The class you're in right now is on top (from your school schedule), then
