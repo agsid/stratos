@@ -224,22 +224,22 @@ function Note({ t, innerRef, onButton }) {
   );
 }
 
-// Class countdown: only when nothing plays. The buddy takes the letter's place, ringed in
-// the class's color; hover or click for the usual home card.
-function School({ s, now, look, mood }) {
+// How far along a class is: minutes left, and 0-100 through it (0 before it starts).
+function classTime(s, now) {
   const left = Math.max(0, s.seconds - (now - s.at) / 1000);
-  const mins = Math.ceil(left / 60);
   const span = s.state === 'in' && s.progress < 1 ? (s.seconds / (1 - s.progress)) : 0;
-  const pct = span ? Math.min(100, (1 - left / span) * 100) : 0;
+  return { mins: Math.ceil(left / 60), pct: span ? Math.min(100, (1 - left / span) * 100) : 0 };
+}
+const minsText = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+
+// Class countdown with the buddy turned off: only when nothing plays.
+function School({ s, now }) {
+  const { mins, pct } = classTime(s, now);
   return (
     <div className="layer school-l">
-      {look
-        ? <span className={`sface${mood === 'happy' ? ' hop' : ''}`} style={{ '--c': s.color || '#a78bfa' }}>
-            <EyeTracker size={22} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} />
-          </span>
-        : <span className="sdot" style={{ background: s.color || '#a78bfa' }}>{s.dayLabel}</span>}
+      <span className="sdot" style={{ background: s.color || '#a78bfa' }}>{s.dayLabel}</span>
       <span className="mt">{s.state === 'in' ? s.name : `${s.name} next`}</span>
-      <span className="sleft">{mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}</span>
+      <span className="sleft">{minsText(mins)}</span>
       {s.state === 'in' && <i className="sbar" style={{ width: `${pct}%` }} />}
     </div>
   );
@@ -267,12 +267,26 @@ function chime() {
   } catch { /* no audio */ }
 }
 
-// The buddy: always there when nothing else is.
-function Buddy({ now, timerEnd, talking, onTalk, look, mood }) {
+// The buddy: always there when nothing else is. During school a ring in the class's color
+// fills around it as the class goes on, and the class and time left stand in for the clock.
+function Buddy({ now, timerEnd, talking, onTalk, look, mood, cls, width }) {
   const left = timerEnd ? timerEnd - now : 0;
+  const face = <EyeTracker size={cls ? 20 : 24} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} onTalk={onTalk} />;
+  if (cls) {
+    const { mins, pct } = classTime(cls, now);
+    return (
+      <div className={`layer buddy-l cls${mood === 'happy' ? ' hop' : ''}`} style={{ width }}>
+        <span className="sring" style={{ '--c': cls.color || '#a78bfa', '--cp': pct / 100 }}><i />{face}</span>
+        {!talking && <>
+          <span className="mt">{cls.state === 'in' ? cls.name : `${cls.name} next`}</span>
+          <span className="sleft">{minsText(mins)}</span>
+        </>}
+      </div>
+    );
+  }
   return (
     <div className={`layer buddy-l${mood === 'happy' ? ' hop' : ''}`}>
-      <EyeTracker size={24} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} onTalk={onTalk} />
+      {face}
       {!talking && (timerEnd
         ? <span className="bt timer"><Icon d={I.timer} />{mmss(left)}</span>
         : <span className="bt">{clock(new Date(now))}{mood === 'sleepy' && <i className="zz">z</i>}</span>)}
@@ -488,12 +502,12 @@ function App() {
     : task ? 'task'
     : dev ? 'dev'
       : media ? (open ? 'open' : 'pill')
-      : schoolOn ? (open && cfg.buddy ? 'home' : 'school')
+      : schoolOn && !cfg.buddy ? 'school'
         : cfg.buddy ? (open ? 'home' : talking ? 'talk' : 'buddy')
           : 'none';
   useLayoutEffect(fitTo(homeRef, setHomeH, state === 'home'), [state]);
   const [bw, bh] = state === 'note' ? [NOTE_W, noteH] : state === 'home' ? [BOX.home[0], homeH]
-    : state === 'dev' ? [dev.size ? 400 : 336, 40] : BOX[state] || [120, 36];
+    : state === 'dev' ? [dev.size ? 400 : 336, 40] : state === 'buddy' && schoolOn ? BOX.school : BOX[state] || [120, 36];
   const [padX, padY] = ['note', 'open', 'home'].includes(state) ? PAD.big : PAD.small;
 
   // Size the view: grow at once, shrink once the morph has finished.
@@ -543,7 +557,7 @@ function App() {
       style={{ width: bw, height: bh, borderRadius: radius, ...tone }}
       onMouseEnter={enter}
       onMouseLeave={exit}
-      onClick={() => { if (state === 'pill' || state === 'buddy' || (state === 'school' && cfg.buddy)) setOpen(true); }}
+      onClick={() => { if (state === 'pill' || state === 'buddy') setOpen(true); }}
       onContextMenu={(e) => {
         e.preventDefault();
         if (state === 'pill' || state === 'open') api.hideMedia();
@@ -561,10 +575,10 @@ function App() {
       {task && <Task t={task} look={look} mood={mood} />}
       {zoomPct > 0 && <Zoom pct={zoomPct} onUse={() => keepZoom(0)} />}
       {media && <Media m={media} />}
-      {schoolOn && !media && <School s={pill} now={now} look={cfg.buddy ? look : null} mood={mood} />}
+      {schoolOn && !media && !cfg.buddy && <School s={pill} now={now} />}
       {cfg.buddy && !media && (
         <>
-          {!schoolOn && <Buddy look={look} mood={mood} now={now} timerEnd={timerEnd} talking={talking} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />}
+          <Buddy look={look} mood={mood} now={now} timerEnd={timerEnd} talking={talking} cls={schoolOn ? pill : null} width={BOX.school[0]} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />
           {state === 'home' && (
             <Home
               look={look} now={now} school={sch} cal={cal} timerEnd={timerEnd} breakIn={breakIn} innerRef={homeRef}
