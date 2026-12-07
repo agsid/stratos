@@ -224,15 +224,21 @@ function Note({ t, innerRef, onButton }) {
   );
 }
 
-// Class countdown: only when nothing plays.
-function School({ s, now }) {
+// Class countdown: only when nothing plays. The buddy rides along in the class's colored
+// circle, with the day letter as a little badge; hover or click for the usual home card.
+function School({ s, now, look, mood }) {
   const left = Math.max(0, s.seconds - (now - s.at) / 1000);
   const mins = Math.ceil(left / 60);
   const span = s.state === 'in' && s.progress < 1 ? (s.seconds / (1 - s.progress)) : 0;
   const pct = span ? Math.min(100, (1 - left / span) * 100) : 0;
   return (
     <div className="layer school-l">
-      <span className="sdot" style={{ background: s.color || '#a78bfa' }}>{s.dayLabel}</span>
+      {look
+        ? <span className={`sface${mood === 'happy' ? ' hop' : ''}`} style={{ '--c': s.color || '#a78bfa' }}>
+            <EyeTracker size={22} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} />
+            {s.dayLabel && <b className="sletter">{s.dayLabel}</b>}
+          </span>
+        : <span className="sdot" style={{ background: s.color || '#a78bfa' }}>{s.dayLabel}</span>}
       <span className="mt">{s.state === 'in' ? s.name : `${s.name} next`}</span>
       <span className="sleft">{mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}</span>
       {s.state === 'in' && <i className="sbar" style={{ width: `${pct}%` }} />}
@@ -483,7 +489,7 @@ function App() {
     : task ? 'task'
     : dev ? 'dev'
       : media ? (open ? 'open' : 'pill')
-      : schoolOn ? 'school'
+      : schoolOn ? (open && cfg.buddy ? 'home' : 'school')
         : cfg.buddy ? (open ? 'home' : talking ? 'talk' : 'buddy')
           : 'none';
   useLayoutEffect(fitTo(homeRef, setHomeH, state === 'home'), [state]);
@@ -511,7 +517,7 @@ function App() {
     clearTimeout(leave.current);
     clearTimeout(hover.current);
     if (note) clearTimeout(timer.current); // reading it: keep it up
-    else if (!dev && (media || (cfg.buddy && !schoolOn))) hover.current = setTimeout(() => setOpen(true), open ? 0 : 350);
+    else if (!dev && (media || cfg.buddy)) hover.current = setTimeout(() => setOpen(true), open ? 0 : 350);
   };
   const exit = () => {
     clearTimeout(hover.current);
@@ -538,7 +544,7 @@ function App() {
       style={{ width: bw, height: bh, borderRadius: radius, ...tone }}
       onMouseEnter={enter}
       onMouseLeave={exit}
-      onClick={() => { if (state === 'pill' || state === 'buddy') setOpen(true); }}
+      onClick={() => { if (state === 'pill' || state === 'buddy' || (state === 'school' && cfg.buddy)) setOpen(true); }}
       onContextMenu={(e) => {
         e.preventDefault();
         if (state === 'pill' || state === 'open') api.hideMedia();
@@ -556,10 +562,10 @@ function App() {
       {task && <Task t={task} look={look} mood={mood} />}
       {zoomPct > 0 && <Zoom pct={zoomPct} onUse={() => keepZoom(0)} />}
       {media && <Media m={media} />}
-      {schoolOn && !media && <School s={pill} now={now} />}
-      {cfg.buddy && !media && !schoolOn && (
+      {schoolOn && !media && <School s={pill} now={now} look={cfg.buddy ? look : null} mood={mood} />}
+      {cfg.buddy && !media && (
         <>
-          <Buddy look={look} mood={mood} now={now} timerEnd={timerEnd} talking={talking} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />
+          {!schoolOn && <Buddy look={look} mood={mood} now={now} timerEnd={timerEnd} talking={talking} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />}
           {state === 'home' && (
             <Home
               look={look} now={now} school={sch} cal={cal} timerEnd={timerEnd} breakIn={breakIn} innerRef={homeRef}
