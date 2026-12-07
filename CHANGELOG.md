@@ -3,6 +3,10 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.3
+- Fixed the ChatGPT extension's side panel not opening. Panels that belong to one tab
+  now hide when you switch tabs and come back when you return, like in Chrome.
+
 ## 1.3.2
 - The collapsed sidebar keeps every tab in the same place when it opens on hover (the
   extensions button now sits above Settings).
