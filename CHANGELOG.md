@@ -3,6 +3,12 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.2
+- The collapsed sidebar keeps every tab in the same place when it opens on hover (the
+  extensions button now sits above Settings).
+- A calmer shield in the address bar, and the address bar is rounded like Essentials.
+- With tabs on top, + sits right after the last tab.
+
 ## 1.3.1
 - Get your Schoology assignments automatically (Settings › Calendar, or in setup): log in
   and Stratos opens your calendar, clicks Export › Share calendar, and adds the link as
