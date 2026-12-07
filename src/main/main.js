@@ -3591,7 +3591,13 @@ if (!app.requestSingleInstanceLock()) {
     protocol.handle('strata', internalPage);
     protocol.handle('drift', internalPage);
 
-    Menu.setApplicationMenu(null);
+    // On a Mac, copy, paste, undo and Quit come from the app menu, so it gets a small one; Stratos'
+    // own shortcuts (Cmd+T, Cmd+W, …) are handled before the menu sees them.
+    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
+      { role: 'appMenu', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+      { role: 'editMenu' },
+      { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }] },
+    ]) : null);
     setupPrivacy(ses);
     setupIpc();
     ses.registerPreloadScript({ id: 'stratos-extension-apis', type: 'frame', filePath: preload('extension-apis') });
@@ -3628,6 +3634,11 @@ if (!app.requestSingleInstanceLock()) {
     // Updates: tell the user once a new version is downloaded and ready.
     let announced = null;
     updater.init((st) => {
+      if (st.status === 'manual' && announced !== st.version) {
+        announced = st.version;
+        toast({ type: 'info', title: `Stratos ${st.version} is out ✨`, description: 'Download it, open it and drag Stratos to Applications to replace this one. Your tabs and settings stay.', duration: 15000, button: { title: 'Download', onClick: () => updater.install() } });
+        return;
+      }
       if (st.status !== 'ready' || announced === st.version) return;
       announced = st.version;
       toast({ type: 'success', title: `Stratos ${st.version} is ready ✨`, description: 'It installs the next time you close Stratos, or restart now.', duration: 15000, button: { title: 'Restart', onClick: () => updater.install() } });

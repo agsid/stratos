@@ -1403,6 +1403,7 @@
       } else if (st.status === 'checking') { note.textContent = 'Checking for updates…'; btn.disabled = true; }
       else if (st.status === 'downloading') { note.textContent = `Downloading Stratos ${st.version}… ${st.progress}%`; btn.disabled = true; }
       else if (st.status === 'ready') { note.textContent = `Stratos ${st.version} is ready. It installs the next time you close Stratos.`; btn.textContent = 'Restart now'; }
+      else if (st.status === 'manual') { note.textContent = `Stratos ${st.version} is out. Download it, open it and drag Stratos to Applications to replace this one.`; btn.textContent = 'Download'; }
       else if (st.status === 'latest') note.textContent = `You have the latest version${when}.`;
       else if (st.status === 'error') note.textContent = `Couldn't check for updates: ${st.error}`;
       else note.textContent = 'Stratos updates itself: new versions download in the background and install the next time you close it.';
@@ -1411,7 +1412,7 @@
     }
     $('#updBtn').onclick = async () => {
       const st = await api.update();
-      if (st?.status === 'ready') return api.updateInstall();
+      if (st?.status === 'ready' || st?.status === 'manual') return api.updateInstall();
       renderUpdate(await api.updateCheck());
       setTimeout(() => renderUpdate(), 400);
     };

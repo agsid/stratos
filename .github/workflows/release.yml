@@ -1,4 +1,4 @@
-# Builds Stratos for Windows and Linux and publishes a GitHub Release when a version tag
+# Builds Stratos for Windows, Linux and macOS and publishes a GitHub Release when a version tag
 # (v1.2.3) is pushed. Installed copies of Stratos check these releases and update themselves.
 # To release: bump "version" in package.json, commit, then `git tag v<version> && git push --follow-tags`
 # (or `npm run release`, which does all three for a patch bump).
@@ -7,6 +7,8 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Run by hand to try the builds (nothing is published then).
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,6 +22,10 @@ jobs:
             target: --win nsis --x64
           - os: ubuntu-latest
             target: --linux AppImage
+          # One download for Intel and Apple silicon Macs. Signed ad hoc (there's no Apple
+          # developer account), so the first open goes through System Settings › Privacy.
+          - os: macos-latest
+            target: --mac dmg --universal
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -29,12 +35,15 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm run build:ui
       # Optional add-ons (the Schoology app) are packed apart; the app only knows their hashes.
       - run: node build/pack-addons.js
       - run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.os }}
@@ -42,12 +51,14 @@ jobs:
             dist/*.exe
             dist/*.exe.blockmap
             dist/*.AppImage
+            dist/*.dmg
             dist/latest*.yml
             dist/*.addon.json
           if-no-files-found: error
 
   publish:
     needs: build
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
