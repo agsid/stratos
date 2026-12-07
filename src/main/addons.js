@@ -87,16 +87,14 @@ function read(name, f) {
   const p = path.join(fromSource() && fs.existsSync(path.join(srcDir(name), f)) ? srcDir(name) : dirOf(name), f);
   try { return fs.readFileSync(p, 'utf8'); } catch { return null; }
 }
-// What a page the add-on runs on gets: one script, with its styles in it (wrap.js first).
-const BUNDLES = { schoology: { css: ['app.css'], js: ['wrap.js', 'app.js', 'home.js', 'pages.js'] } };
+// What a page the add-on runs on gets: its styles (put in before the page draws) and its script.
+const BUNDLES = { schoology: { css: 'theme.css', js: 'wrap.js' } };
 function bundle(name) {
   const b = BUNDLES[name];
   if (!b || !installed(name)) return null;
-  const css = b.css.map((f) => read(name, f));
-  const js = b.js.map((f) => read(name, f));
-  if ([...css, ...js].some((x) => x == null)) return null;
-  // The styles go in with the scripts: the page's own stylesheets are taken out first.
-  return `(() => {\nconst SC_CSS = ${JSON.stringify(css.join('\n'))};\n${js.join('\n;\n')}\n})();`;
+  const css = read(name, b.css);
+  const js = read(name, b.js);
+  return css == null || js == null ? null : { css, js };
 }
 
 module.exports = { init, installed, installing, install, remove, refreshAll, bundle };

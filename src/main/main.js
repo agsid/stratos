@@ -8,7 +8,6 @@ const school = require('./school');
 const calendar = require('./calendar');
 const schoology = require('./schoology');
 const addons = require('./addons');
-const crypto = require('crypto');
 const wsIcons = require('../renderer/wsicons.js');
 const passwords = require('./passwords');
 const updater = require('./updater');
@@ -3400,9 +3399,11 @@ function setupIpc() {
   const fromGet = (e) => /^stratos:\/\/(classes|schoology)(\/|$)/.test(e.sender.getURL());
   // Asked by the preload on every Schoology page: give it Stratos' look?
   // Your choice: Settings › Calendar › "Stratos' look on Schoology".
-  ipcMain.on('sc:wrap', (e) => { e.returnValue = { on: !!fromSc(e) && settings.scWrap !== false }; });
-  ipcMain.handle('sc:off', (e) => { if (!fromSc(e)) return null; settings.scWrap = false; save(); return true; });
-  ipcMain.handle('sc:bundle', (e) => (fromSc(e) ? addons.bundle('schoology') : null));
+  ipcMain.on('sc:wrap', (e) => {
+    const on = !!fromSc(e) && settings.scWrap !== false;
+    e.returnValue = { on, css: on ? addons.bundle('schoology')?.css || '' : '' };
+  });
+  ipcMain.handle('sc:bundle', (e) => (fromSc(e) && settings.scWrap !== false ? addons.bundle('schoology')?.js || null : null));
   ipcMain.handle('classes:state', (e) => (fromSc(e) || fromGet(e) ? classesState() : null));
   // What the add-on saw on Schoology (not from private tabs: those leave nothing behind).
   ipcMain.handle('classes:feed', (e, data) => {
@@ -3411,8 +3412,6 @@ function setupIpc() {
     if (!wcToTab.get(e.sender.id)?.private && schoology.feed(data, host)) pushClasses();
     return classesState();
   });
-  ipcMain.handle('classes:hide', (e, id, on) => { if (!fromSc(e)) return null; schoology.hide(String(id), !!on); return classesState(); });
-  ipcMain.handle('classes:link', (e, id, key) => { if (!fromSc(e)) return null; schoology.link(String(id), key ? String(key) : null); return classesState(); });
   ipcMain.handle('addons:state', (e, name) => (fromGet(e) || fromSettings(e) ? { installed: addons.installed(String(name)), installing: addons.installing(String(name)) } : null));
   ipcMain.handle('addons:install', async (e, name) => {
     if (!fromGet(e) && !fromSettings(e)) return null;
@@ -3429,58 +3428,6 @@ function setupIpc() {
     addons.remove(n);
     if (n === 'schoology') schoology.clear();
     return { ok: true };
-  });
-  // Docs, slides, files and links from an assignment open beside it (split view), so the
-  // instructions stay on screen. A second link replaces the first one in the same split.
-  ipcMain.on('classes:side', (e, url) => {
-    if (!fromSc(e)) return;
-    let u;
-    try { u = new URL(String(url)); } catch { return; }
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
-    const me = wcToTab.get(e.sender.id);
-    if (!me) { createTab({ url: u.href, index: nextIndex() }); return; }
-    const mate = splitMate(me);
-    if (mate) { ensureView(mate); mate.view.webContents.loadURL(u.href); activate(mate.id); return; }
-    const t = createTab({ url: u.href, index: order.indexOf(me.id) + 1, activate: false });
-    split(t.id, me.id);
-  });
-  // The doc open beside an assignment (split view), so the page can offer to turn it in.
-  const GDOC = /^https:\/\/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]{20,})/;
-  const mateOf = (e) => {
-    const m = splitMate(wcToTab.get(e.sender.id));
-    if (!m) return null;
-    const url = m.view && !m.view.webContents.isDestroyed() ? m.view.webContents.getURL() : m.url;
-    return { url, title: (m.title || '').replace(/ - Google (Docs|Slides|Sheets)$/, ''), gdoc: GDOC.exec(url || '') };
-  };
-  ipcMain.handle('classes:mate', (e) => {
-    if (!fromSc(e)) return null;
-    const m = mateOf(e);
-    return m && { url: m.url, title: m.title, gdoc: m.gdoc ? m.gdoc[1] : null };
-  });
-  // Turning in a doc as a PDF: only ever the doc you have open beside the assignment, exported
-  // as it is now with your Google login in Stratos. The page uploads it to Schoology.
-  ipcMain.handle('classes:matePdf', async (e) => {
-    if (!fromSc(e)) return null;
-    const g = mateOf(e)?.gdoc;
-    if (!g) return { error: 'Open your Google Doc beside the assignment first' };
-    try {
-      const exp = g[1] === 'presentation' ? `${g[0]}/export/pdf` : `${g[0]}/export?format=pdf`;
-      const r = await session.defaultSession.fetch(exp, { credentials: 'include' });
-      if (!r.ok || !/pdf/i.test(r.headers.get('content-type') || '')) throw new Error('Couldn\'t export the doc. Are you logged in to Google in Stratos, and can you open it?');
-      const bytes = Buffer.from(await r.arrayBuffer());
-      if (bytes.length > 100 * 1024 * 1024) throw new Error('The PDF is too big');
-      return { bytes };
-    } catch (err) { dlog('[submit]', err.message); return { error: err.message }; }
-  });
-  // Schoology wants an MD5 of each file it's sent (the page has no MD5 of its own).
-  ipcMain.handle('classes:md5', (e, bytes) => {
-    if (!fromSc(e) || !(bytes instanceof Uint8Array) || bytes.length > 100 * 1024 * 1024) return null;
-    return crypto.createHash('md5').update(bytes).digest('hex');
-  });
-  ipcMain.on('classes:open', (e, url) => {
-    if (!fromSc(e)) return;
-    // Links in your classes (Schoology pages, or sites a teacher linked) open in a new tab.
-    try { const u = new URL(String(url)); if (u.protocol === 'https:' || u.protocol === 'http:') createTab({ url: u.href, index: nextIndex() }); } catch { /* not a link */ }
   });
   ipcMain.on('cal:settings', (e) => { if (/^stratos:\/\/calendar(\/|$)/.test(e.sender.getURL())) openSettings('calendar'); });
   ipcMain.handle('settings:schoolGuess', (e) => (fromSettings(e) ? powerSchoolHost('') : null));
