@@ -1,8 +1,7 @@
-// Stratos' Schoology app: the core (state, routing, helpers). Views are in home.js and pages.js.
-// Everything comes from window.stratosClasses: the browser talks to api.schoology.com with
-// the student's own key and hands back JSON. Nothing here can write to Schoology.
+// Stratos on Schoology: the core (state, routing, helpers). Views are in home.js and pages.js;
+// wrap.js (SC) took over the page and reads Schoology with your login.
 'use strict';
-const api = window.stratosClasses;
+const api = SC;
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 let S = null;          // classes state from the browser (cards, schedule, host…)
@@ -124,10 +123,7 @@ document.addEventListener('click', (e) => {
 async function get(path, opt = {}) {
   const r = await api.get(path, opt.fresh ?? fresh);
   if (!r) throw Object.assign(new Error('No answer'), { status: 0 });
-  if (r.error) {
-    if (r.error === 'auth') { S && (S.error = 'auth'); }
-    throw Object.assign(new Error(r.error), { status: r.status || 0 });
-  }
+  if (r.error) throw Object.assign(new Error(r.error), { status: r.status || 0 });
   return r.data;
 }
 // Lists come in pages of up to 200.
@@ -227,10 +223,8 @@ async function render(keepScroll) {
   $('#back').hidden = ['home', 'grades', 'calendar'].includes(r.name);
   $('#refresh').classList.toggle('spin', !!S?.loading);
   $('#when').textContent = S?.at ? `Updated ${new Date(S.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
-  scUrl = S?.host ? `https://${S.host}/home` : null;
+  scUrl = `https://${api.host}/home`;
   if (!S) return;
-  if (!S.connected) { $('.top .tabs').hidden = true; VIEWS.connect(document.createElement('div')); return; }
-  $('.top .tabs').hidden = false;
   const el = document.createElement('div');
   el.className = 'view';
   el.isCurrent = () => id === renderId;
@@ -242,18 +236,23 @@ async function render(keepScroll) {
   fresh = false;
 }
 function errorBox(e, what = 'this') {
-  if (e?.message === 'auth' || S?.error === 'auth') return '<div class="banner"><span>Schoology isn\'t accepting Stratos\' key anymore (it may have been reset).</span><button class="btn primary" onclick="api.connect(S.host)">Reconnect</button></div>';
-  const msg = e?.status === 403 ? 'Your school doesn\'t let students see this through the API.' : e?.status === 404 ? 'Schoology couldn\'t find it.' : `Couldn't load ${what}${e?.message ? ` (${esc(e.message)})` : ''}.`;
-  return `<div class="err"><span>${msg}</span>${scUrl ? `<button class="btn" data-href="${esc(scUrl)}">${ICON.ext}Open in Schoology</button>` : ''}</div>`;
+  if (e?.message === 'auth' || e?.status === 401) return '<div class="banner"><span>You\'re logged out of Schoology.</span><button class="btn primary" data-relogin>Log in again</button></div>';
+  const msg = e?.status === 403 ? 'Schoology doesn\'t show students this here.' : e?.status === 404 ? 'Schoology couldn\'t find it.' : `Couldn't load ${what}${e?.message ? ` (${esc(e.message)})` : ''}.`;
+  return `<div class="err"><span>${msg}</span>${scUrl ? `<button class="btn" data-classic>${ICON.ext}Classic view</button>` : ''}</div>`;
 }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-relogin]')) location.reload();
+  else if (e.target.closest('[data-classic]')) api.classic(scUrl);
+});
 const setSc = (url) => { scUrl = url; };
 addEventListener('hashchange', () => render(false));
 $('#back').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/'));
-$('#openSc').onclick = () => scUrl && api.open(scUrl);
+$('#openSc').onclick = () => api.classic(scUrl);
 $('#refresh').onclick = async () => {
   fresh = true; gradeCache.clear(); assignCache.clear(); people.clear();
   if (S) S.loading = true;
   $('#refresh').classList.add('spin');
+  render(true);
   S = await api.refresh(); got = Date.now();
   fresh = true;
   render(true);
@@ -261,14 +260,16 @@ $('#refresh').onclick = async () => {
 $('#opts').onclick = (e) => {
   e.stopPropagation();
   const items = [];
-  if (S?.connected) items.push({ label: 'Disconnect Schoology', run: async () => { if (confirm('Disconnect Schoology? Stratos forgets its key.')) { await api.disconnect(); load(); } } });
-  items.push({ label: 'Remove the Schoology app', danger: true, run: async () => { if (confirm('Remove the Schoology app from Stratos? You can get it again any time.')) { await api.uninstall(); location.reload(); } } });
+  items.push({ label: 'Classic view for this tab', run: () => api.classic(scUrl) });
+  items.push({ label: 'Turn off Stratos\' look', danger: true, run: async () => { if (confirm('Go back to Schoology\'s own look everywhere? You can turn Stratos\' look on again in Settings › Calendar.')) { await api.off(); location.href = scUrl; } } });
   openMenu(e.currentTarget, items);
 };
 
 async function load(keepScroll = true) {
   S = await api.state(); got = Date.now();
-  if (S?.connected && !ME?.uid) { ME = await api.me(); if (ME?.error) ME = null; }
+  if (!ME?.uid) { ME = await api.me(); if (ME?.error) { if (ME.error === 'auth') S.error = 'auth'; ME = null; } }
+  // Your classes come from Schoology every few minutes; until then, what Stratos last saw.
+  if (S && !S.loading && !S.error && (!S.at || Date.now() - S.at > 5 * 60000 || !S.cards?.length)) api.refresh().then((s) => { S = s; got = Date.now(); render(true); });
   render(keepScroll);
 }
 api.onChange(() => load(true));

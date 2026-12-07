@@ -8,6 +8,7 @@ const school = require('./school');
 const calendar = require('./calendar');
 const schoology = require('./schoology');
 const addons = require('./addons');
+const crypto = require('crypto');
 const wsIcons = require('../renderer/wsicons.js');
 const passwords = require('./passwords');
 const updater = require('./updater');
@@ -132,7 +133,7 @@ let settings = {
   focusSites: ['tiktok.com', 'instagram.com', 'snapchat.com', 'x.com', 'twitter.com', 'facebook.com', 'reddit.com', 'twitch.tv', 'netflix.com', 'discord.com', 'roblox.com', 'pinterest.com'],
   calendars: [], calSchool: true, calAlerts: true,
   ntBg: 'none', ntBgAt: 0, ntDim: 30, ntBlur: false,
-  scPromo: true, scPromoAt: 0, scPromoN: 0,
+  scPromo: true, scPromoAt: 0, scPromoN: 0, scWrap: true,
   passwordsOffer: true, islandBuddy: true, breakEvery: 40,
   buddyShape: 'Ball', buddyEyes: 'Slant', buddyColor: '#f3f2f8', buddyGlow: true,
 };
@@ -151,7 +152,7 @@ const SCHEMA = {
   focusClass: isBool, focusBreaks: isBool, classSpaces: isBool,
   focusSites: (v) => Array.isArray(v) && v.length <= 100 && v.every((h) => typeof h === 'string' && /^[a-z0-9.-]{3,80}$/.test(h)),
   calSchool: isBool, calAlerts: isBool,
-  ntBg: oneOf('none', 'image', 'aurora', 'sunset', 'ocean', 'forest', 'candy', 'night'), ntDim: intIn(0, 80), ntBlur: isBool, scPromo: isBool,
+  ntBg: oneOf('none', 'image', 'aurora', 'sunset', 'ocean', 'forest', 'candy', 'night'), ntDim: intIn(0, 80), ntBlur: isBool, scPromo: isBool, scWrap: isBool,
   islandBuddy: isBool, breakEvery: oneOf(0, 20, 30, 40, 60),
   buddyShape: oneOf('Ball', 'Cube', 'Pill', 'Hexagon', 'Hex flat'), buddyEyes: oneOf('Slant', 'Dots', 'Squares', 'Sleepy', 'Tall'),
   buddyColor: isColor, buddyGlow: isBool,
@@ -1697,109 +1698,42 @@ function openCalendar() {
   if (existing != null) activate(existing);
   else createTab({ url: 'stratos://calendar/', index: nextIndex() });
 }
-// ---------------------------------------------------------------- Classes (stratos://classes)
-// Your Schoology classes as cards, the one you're in now first (from the school schedule).
-// Connecting: Stratos opens <school>.schoology.com/api, waits while you log in, and reads your
-// personal API key from that page once you've revealed it (that's behind a captcha, so it's
-// your click). Then it closes the tab: the key is kept encrypted and only used to talk to
-// api.schoology.com.
-let scConnect = null; // { tabId, host, until, said, busy, redirected, timer }
-const SCK_TASKS = {
-  wait: { icon: 'wait', text: 'Opening Schoology…' },
-  login: { icon: 'key', text: 'Log in to Schoology' },
-  key: { icon: 'scan', text: 'Getting your Schoology key…' },
-  press: { icon: 'key', text: 'Check "I am human" and Stratos does the rest' },
-  request: { icon: 'key', text: 'Check "I am human", then press Request API Key' },
-};
-// The captcha is yours to solve; once it's solved, Stratos presses Reveal Existing Secret for
-// you (only that button: never "Request NEW API Key" or "Revoke", which break other apps' keys).
-const SC_KEY_JS = (press) => `(() => {
-  const byLabel = (re) => {
-    for (const l of document.querySelectorAll('label')) {
-      if (!re.test(l.textContent || '')) continue;
-      const i = (l.htmlFor && document.getElementById(l.htmlFor)) || l.parentElement?.querySelector('input');
-      if (i) return i;
-    }
-    return null;
-  };
-  const k = document.getElementById('edit-current-key') || byLabel(/consumer key/i);
-  const s = document.getElementById('edit-current-secret') || byLabel(/consumer secret/i);
-  let uid = null;
-  try { const f = document.querySelector('iframe[src*=session-tracker]'); if (f) uid = new URLSearchParams(f.src.split('?')[1]).get('id'); } catch {}
-  if (k && s && k.value && s.value && !s.value.includes('*')) return { key: k.value.trim(), secret: s.value.trim(), uid };
-  const solved = [...document.querySelectorAll('textarea[name="h-captcha-response"], textarea[name="g-recaptcha-response"]')].some((t) => t.value);
-  const reveal = document.getElementById('edit-reveal') || [...document.querySelectorAll('input[type=submit], button')].find((b) => /^reveal existing secret$/i.test((b.value || b.textContent || '').trim()));
-  if (${press ? 'true' : 'false'} && solved && reveal) { reveal.click(); return { pressed: true }; }
-  return { none: true, hasKey: !!(k && k.value), hasReveal: !!reveal };
-})()`;
-function sayKeyTask(k) { if (scConnect && scConnect.said !== k) { scConnect.said = k; islandTask(SCK_TASKS[k]); } }
-function stopSchoologyConnect(keepTask) {
-  if (!scConnect) return;
-  clearInterval(scConnect.timer);
-  scConnect = null;
-  if (!keepTask) islandTask(null);
-}
-function startSchoologyConnect(input) {
-  const host = schoologyHost(input);
-  if (!host) return { error: 'host' };
-  stopSchoologyConnect();
-  const t = createTab({ url: `https://${host}/api`, index: nextIndex() });
-  ensureView(t);
-  scConnect = { tabId: t.id, host, until: Date.now() + 20 * 60000, said: '', busy: false, redirected: false, timer: setInterval(checkSchoologyConnect, 1500) };
-  sayKeyTask('wait');
-  return { ok: true, host };
-}
-async function checkSchoologyConnect() {
-  const c = scConnect;
-  if (!c || c.busy) return;
-  const wc = tabs.get(c.tabId)?.view?.webContents;
-  if (!wc || wc.isDestroyed() || Date.now() > c.until) { stopSchoologyConnect(); return; }
-  let url;
-  try { url = new URL(wc.getURL()); } catch { return; }
-  if (wc.isLoading()) return;
-  if (!/(^|\.)schoology\.com$/i.test(url.hostname) || /^\/(login|register)/i.test(url.pathname)) { sayKeyTask('login'); return; }
-  c.busy = true;
-  try {
-    const hasLogin = await wc.executeJavaScript('!!document.querySelector("input[type=password]")').catch(() => false);
-    if (hasLogin) { sayKeyTask('login'); return; }
-    if (!url.pathname.startsWith('/api')) {
-      if (!c.redirected) { c.redirected = true; wc.loadURL(`https://${url.hostname}/api`); }
-      return;
-    }
-    if (!c.said || c.said === 'wait' || c.said === 'login') sayKeyTask('key');
-    const r = await wc.executeJavaScript(SC_KEY_JS((c.presses || 0) < 2)).catch(() => null);
-    if (scConnect !== c) return;
-    if (r?.pressed) { c.presses = (c.presses || 0) + 1; sayKeyTask('key'); return; }
-    if (r?.none) { sayKeyTask(r.hasKey && r.hasReveal ? 'press' : 'request'); return; }
-    if (!r?.key) return;
-    // Links to courses use your school's address; the key page may be on plain schoology.com.
-    const site = /^(www\.|app\.)?schoology\.com$/i.test(c.host) ? url.hostname : c.host;
-    try { schoology.save({ key: r.key, secret: r.secret, uid: r.uid, host: site }); } catch (e) { toast({ type: 'error', title: 'Couldn\'t save your Schoology key', description: e.message }); stopSchoologyConnect(); return; }
-    stopSchoologyConnect();
-    const t = tabs.get(c.tabId);
-    // Don't leave the page with the secret on it open; show the classes there instead.
-    if (t?.view && !t.view.webContents.isDestroyed()) t.view.webContents.loadURL('stratos://schoology/');
-    else openClasses();
-    refreshClasses(true);
-  } finally { c.busy = false; }
-}
+// ---------------------------------------------------------------- Classes (Schoology)
+// The Schoology add-on gives your school's own Schoology pages Stratos' look: every class as a
+// card (the one you're in now on top), grades and assignments, the calendar. It reads
+// Schoology with the login you have there and tells Stratos what it saw (classes, grades,
+// what's due), so the cards can follow your schedule. See addons/schoology/wrap.js.
+const onSchoology = (url) => { try { const u = new URL(url); return u.protocol === 'https:' && schoology.isSchoologyHost(u.hostname) ? u : null; } catch { return null; } };
 function openClasses() {
-  const existing = order.find((id) => /^stratos:\/\/(schoology|classes)/.test(tabs.get(id).url));
+  const host = addons.installed('schoology') && settings.scWrap !== false && schoology.host();
+  // Your school's Schoology home (with Stratos' look), or the page that offers the add-on.
+  const existing = order.find((id) => {
+    const u = onSchoology(tabs.get(id).url);
+    return host ? u && u.hostname === host && /^\/(home)?\/?$/.test(u.pathname) : /^stratos:\/\/(schoology|classes)/.test(tabs.get(id).url);
+  });
   if (existing != null) activate(existing);
-  else createTab({ url: 'stratos://schoology/', index: nextIndex() });
+  else createTab({ url: host ? `https://${host}/home` : 'stratos://schoology/', index: nextIndex() });
 }
 // On schoology.com, now and then: "there's a nicer way to see this". Up to four times, a few
-// days apart, never once the app is set up or if you turned it off (Settings › Calendar).
+// days apart, never once the add-on is there or if you turned it off (Settings › Calendar).
 function schoologyPromo(t, url) {
   let u;
   try { u = new URL(url); } catch { return; }
   if (t.private || !/(^|\.)schoology\.com$/i.test(u.hostname) || /^\/(api|login|register)/.test(u.pathname)) return;
-  if (!settings.scPromo || scConnect || (addons.installed('schoology') && schoology.connected())) return;
+  if (!settings.scPromo || (addons.installed('schoology') && settings.scWrap !== false)) return;
   if (settings.scPromoN >= 4 || Date.now() - settings.scPromoAt < 3 * DAY_MS) return;
   settings.scPromoAt = Date.now();
   settings.scPromoN = (settings.scPromoN || 0) + 1;
   save();
-  setTimeout(() => toast({ type: 'info', title: 'Schoology, but nicer', description: 'Stratos can show your classes, grades and assignments in one clean page. The class you\'re in is on top.', duration: 12000, button: { title: 'Try it', onClick: () => openClasses() } }), 2500);
+  // "Try it" gets the add-on and shows this same page with Stratos' look.
+  const tryIt = async () => {
+    try { if (!addons.installed('schoology')) await addons.install('schoology'); } catch (e) { toast({ type: 'error', title: 'Couldn\'t get it', description: e.message }); return; }
+    settings.scWrap = true;
+    save();
+    const wc = t.view?.webContents;
+    if (wc && !wc.isDestroyed() && onSchoology(wc.getURL())) wc.reload(); else openClasses();
+  };
+  setTimeout(() => toast({ type: 'info', title: 'Schoology, but nicer', description: 'Stratos can give Schoology a clean look: every class as a card, the one you\'re in on top, with your grades and calendar beside them.', duration: 12000, button: { title: 'Try it', onClick: tryIt } }), 2500);
 }
 // Class names differ between PowerSchool and Schoology ("AP Comp Sci A" vs "AP Computer
 // Science A: Section 2"): compare words, letting a short word match the start of a long one.
@@ -1812,25 +1746,10 @@ function nameScore(a, b) {
   const hit = A.filter((x) => B.some((y) => same(x, y))).length;
   return hit / Math.min(A.length, B.length) - Math.abs(A.length - B.length) * 0.02;
 }
-let classesBusy = null;
-let classesErr = null;
-async function refreshClasses(force) {
-  if (!schoology.connected()) return null;
-  const { at } = schoology.cached();
-  if (!force && Date.now() - at < 5 * 60000) return null;
-  if (classesBusy) return classesBusy;
-  classesBusy = (async () => {
-    try { await schoology.fetchAll(); classesErr = null; } catch (e) { classesErr = e.auth ? 'auth' : e.message; dlog('[classes]', e.message); }
-    classesBusy = null;
-    pushClasses();
-  })();
-  pushClasses();
-  return classesBusy;
-}
 function pushClasses() {
   for (const id of order) {
     const t = tabs.get(id);
-    if (/^stratos:\/\/(schoology|classes)/.test(t?.url || '') && t.view && !t.view.webContents.isDestroyed()) t.view.webContents.send('classes-changed');
+    if (t?.view && !t.view.webContents.isDestroyed() && onSchoology(t.view.webContents.getURL())) t.view.webContents.send('classes-changed');
   }
 }
 function classesState() {
@@ -1861,7 +1780,7 @@ function classesState() {
   const rank = (c) => (c.hidden ? 5000 : c.now ? -2 : c.next ? -1 : c.today ? c.today.i : 1000);
   cards.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
   return {
-    connected: schoology.connected(), host: schoology.host() || schoologyHost(''), at, loading: !!classesBusy, error: classesErr, connecting: !!scConnect,
+    connected: schoology.connected(), host: schoology.host(), at, on: addons.installed('schoology') && settings.scWrap !== false,
     school: st ? { state: st.state, dayLabel: st.dayLabel, seconds: st.seconds, progress: st.progress, current: st.current, next: st.next, nextLabel: st.nextLabel, nextFirst: st.nextFirst } : null,
     cards, classes,
   };
@@ -3472,35 +3391,49 @@ function setupIpc() {
   ipcMain.handle('tasks:toggle', (e, id) => (fromCal(e) ? taskToggle(id) : null));
   ipcMain.handle('tasks:remove', (e, id) => (fromCal(e) ? taskRemove(id) : null));
   ipcMain.on('tasks:open', (e, url) => { if (fromCal(e) && /^https:\/\//i.test(String(url))) createTab({ url: String(url), index: nextIndex() }); });
-  // The Classes page.
-  const fromClasses = (e) => /^stratos:\/\/(classes|schoology)(\/|$)/.test(e.sender.getURL());
-  ipcMain.handle('classes:state', (e) => { if (!fromClasses(e)) return null; refreshClasses(false); return classesState(); });
-  ipcMain.handle('classes:refresh', async (e) => { if (!fromClasses(e)) return null; await refreshClasses(true); return classesState(); });
-  ipcMain.handle('classes:connect', (e, host) => (fromClasses(e) || fromSettings(e) ? startSchoologyConnect(String(host || '')) : null));
-  ipcMain.handle('classes:disconnect', (e) => { if (!fromClasses(e) && !fromSettings(e)) return null; schoology.clear(); classesErr = null; pushClasses(); return true; });
-  ipcMain.handle('classes:hide', (e, id, on) => { if (!fromClasses(e)) return null; schoology.hide(String(id), !!on); return classesState(); });
-  ipcMain.handle('classes:me', async (e) => { if (!fromClasses(e)) return null; try { return await schoology.me(); } catch (err) { return { error: err.auth ? 'auth' : err.message }; } });
-  ipcMain.handle('classes:get', async (e, p, fresh) => {
-    if (!fromClasses(e)) return null;
-    try { return { data: await schoology.get(String(p), !!fresh) }; } catch (err) { return { error: err.auth ? 'auth' : err.message, status: err.status || 0 }; }
+  // The Schoology add-on, running on your school's Schoology page (top frame only), and the
+  // stratos://schoology page that offers it.
+  const fromSc = (e) => {
+    if (!addons.installed('schoology') || e.senderFrame?.parent) return null;
+    return onSchoology(e.sender.getURL())?.hostname || null;
+  };
+  const fromGet = (e) => /^stratos:\/\/(classes|schoology)(\/|$)/.test(e.sender.getURL());
+  // Asked by the preload on every Schoology page: give it Stratos' look?
+  // Your choice: Settings › Calendar › "Stratos' look on Schoology".
+  ipcMain.on('sc:wrap', (e) => { e.returnValue = { on: !!fromSc(e) && settings.scWrap !== false }; });
+  ipcMain.handle('sc:off', (e) => { if (!fromSc(e)) return null; settings.scWrap = false; save(); return true; });
+  ipcMain.handle('sc:bundle', (e) => (fromSc(e) ? addons.bundle('schoology') : null));
+  ipcMain.handle('classes:state', (e) => (fromSc(e) || fromGet(e) ? classesState() : null));
+  // What the add-on saw on Schoology (not from private tabs: those leave nothing behind).
+  ipcMain.handle('classes:feed', (e, data) => {
+    const host = fromSc(e);
+    if (!host) return null;
+    if (!wcToTab.get(e.sender.id)?.private && schoology.feed(data, host)) pushClasses();
+    return classesState();
   });
-  ipcMain.handle('addons:state', (e, name) => (fromClasses(e) || fromSettings(e) ? { installed: addons.installed(String(name)), installing: addons.installing(String(name)) } : null));
+  ipcMain.handle('classes:hide', (e, id, on) => { if (!fromSc(e)) return null; schoology.hide(String(id), !!on); return classesState(); });
+  ipcMain.handle('classes:link', (e, id, key) => { if (!fromSc(e)) return null; schoology.link(String(id), key ? String(key) : null); return classesState(); });
+  ipcMain.handle('addons:state', (e, name) => (fromGet(e) || fromSettings(e) ? { installed: addons.installed(String(name)), installing: addons.installing(String(name)) } : null));
   ipcMain.handle('addons:install', async (e, name) => {
-    if (!fromClasses(e) && !fromSettings(e)) return null;
-    try { await addons.install(String(name)); return { ok: true }; } catch (err) { dlog('[addons]', err.message); return { error: err.message }; }
+    if (!fromGet(e) && !fromSettings(e)) return null;
+    // Getting it (or "Turn it on" on its page) means you want it: Stratos' look goes on.
+    try {
+      if (!addons.installed(String(name))) await addons.install(String(name));
+      if (name === 'schoology' && !settings.scWrap) { settings.scWrap = true; save(); }
+      return { ok: true };
+    } catch (err) { dlog('[addons]', err.message); return { error: err.message }; }
   });
   ipcMain.handle('addons:remove', (e, name) => {
-    if (!fromSettings(e) && !fromClasses(e)) return null;
+    if (!fromSettings(e) && !fromSc(e)) return null;
     const n = String(name);
     addons.remove(n);
-    if (n === 'schoology') { schoology.clear(); pushClasses(); }
+    if (n === 'schoology') schoology.clear();
     return { ok: true };
   });
-  ipcMain.handle('classes:link', (e, id, key) => { if (!fromClasses(e)) return null; schoology.link(String(id), key ? String(key) : null); return classesState(); });
   // Docs, slides, files and links from an assignment open beside it (split view), so the
   // instructions stay on screen. A second link replaces the first one in the same split.
   ipcMain.on('classes:side', (e, url) => {
-    if (!fromClasses(e)) return;
+    if (!fromSc(e)) return;
     let u;
     try { u = new URL(String(url)); } catch { return; }
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
@@ -3513,51 +3446,39 @@ function setupIpc() {
   });
   // The doc open beside an assignment (split view), so the page can offer to turn it in.
   const GDOC = /^https:\/\/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]{20,})/;
-  ipcMain.handle('classes:mate', (e) => {
-    if (!fromClasses(e)) return null;
+  const mateOf = (e) => {
     const m = splitMate(wcToTab.get(e.sender.id));
     if (!m) return null;
     const url = m.view && !m.view.webContents.isDestroyed() ? m.view.webContents.getURL() : m.url;
-    const g = GDOC.exec(url || '');
-    return { url, title: (m.title || '').replace(/ - Google (Docs|Slides|Sheets)$/, ''), gdoc: g ? g[1] : null };
+    return { url, title: (m.title || '').replace(/ - Google (Docs|Slides|Sheets)$/, ''), gdoc: GDOC.exec(url || '') };
+  };
+  ipcMain.handle('classes:mate', (e) => {
+    if (!fromSc(e)) return null;
+    const m = mateOf(e);
+    return m && { url: m.url, title: m.title, gdoc: m.gdoc ? m.gdoc[1] : null };
   });
-  // Turning work in. Every call comes after the page asked you to confirm.
-  ipcMain.handle('classes:submit', async (e, sid, gid, req) => {
-    if (!fromClasses(e) || !req || typeof req !== 'object') return null;
+  // Turning in a doc as a PDF: only ever the doc you have open beside the assignment, exported
+  // as it is now with your Google login in Stratos. The page uploads it to Schoology.
+  ipcMain.handle('classes:matePdf', async (e) => {
+    if (!fromSc(e)) return null;
+    const g = mateOf(e)?.gdoc;
+    if (!g) return { error: 'Open your Google Doc beside the assignment first' };
     try {
-      let out;
-      if (req.kind === 'text') out = await schoology.submit(sid, gid, 'text', { body: String(req.body || '') });
-      else if (req.kind === 'files') {
-        const files = (Array.isArray(req.files) ? req.files : []).slice(0, 10).map((f) => ({ name: String(f.name || 'file').slice(0, 200), mime: String(f.mime || 'application/octet-stream').slice(0, 100), bytes: Buffer.from(f.data || []) }));
-        if (!files.length || files.some((f) => !f.bytes.length) || files.reduce((n, f) => n + f.bytes.length, 0) > 100 * 1024 * 1024) throw new Error('Pick files up to 100 MB in total');
-        out = await schoology.submit(sid, gid, 'file', { files });
-      } else if (req.kind === 'gdoc') {
-        const g = GDOC.exec(String(req.url || ''));
-        if (!g) throw new Error('That isn\'t a Google Docs, Slides or Sheets link');
-        const title = String(req.title || 'My work').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'My work';
-        if (req.as === 'link') {
-          const safe = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-          out = await schoology.submit(sid, gid, 'text', { body: `<p><a href="${safe(g[0])}">${safe(title)}</a></p>` });
-        } else {
-          // A PDF of the doc as it is now, exported with your Google login in Stratos.
-          const exp = g[1] === 'presentation' ? `${g[0]}/export/pdf` : `${g[0]}/export?format=pdf`;
-          const r = await session.defaultSession.fetch(exp);
-          if (!r.ok || !/pdf/i.test(r.headers.get('content-type') || '')) throw new Error('Couldn\'t export the doc. Are you logged in to Google in Stratos, and can you open it?');
-          const bytes = Buffer.from(await r.arrayBuffer());
-          if (bytes.length > 100 * 1024 * 1024) throw new Error('The PDF is too big');
-          out = await schoology.submit(sid, gid, 'file', { files: [{ name: `${title}.pdf`, mime: 'application/pdf', bytes }] });
-        }
-      } else throw new Error('Unknown kind');
-      pushClasses();
-      return { ok: true, revision: out?.revision?.[0] || null };
-    } catch (err) { dlog('[submit]', err.message); return { error: err.auth ? 'auth' : err.message }; }
+      const exp = g[1] === 'presentation' ? `${g[0]}/export/pdf` : `${g[0]}/export?format=pdf`;
+      const r = await session.defaultSession.fetch(exp, { credentials: 'include' });
+      if (!r.ok || !/pdf/i.test(r.headers.get('content-type') || '')) throw new Error('Couldn\'t export the doc. Are you logged in to Google in Stratos, and can you open it?');
+      const bytes = Buffer.from(await r.arrayBuffer());
+      if (bytes.length > 100 * 1024 * 1024) throw new Error('The PDF is too big');
+      return { bytes };
+    } catch (err) { dlog('[submit]', err.message); return { error: err.message }; }
   });
-  ipcMain.handle('classes:comment', async (e, sid, aid, text) => {
-    if (!fromClasses(e) || !String(text || '').trim()) return null;
-    try { return { ok: true, comment: await schoology.comment(sid, aid, String(text).trim()) }; } catch (err) { return { error: err.auth ? 'auth' : err.message }; }
+  // Schoology wants an MD5 of each file it's sent (the page has no MD5 of its own).
+  ipcMain.handle('classes:md5', (e, bytes) => {
+    if (!fromSc(e) || !(bytes instanceof Uint8Array) || bytes.length > 100 * 1024 * 1024) return null;
+    return crypto.createHash('md5').update(bytes).digest('hex');
   });
   ipcMain.on('classes:open', (e, url) => {
-    if (!fromClasses(e)) return;
+    if (!fromSc(e)) return;
     // Links in your classes (Schoology pages, or sites a teacher linked) open in a new tab.
     try { const u = new URL(String(url)); if (u.protocol === 'https:' || u.protocol === 'http:') createTab({ url: u.href, index: nextIndex() }); } catch { /* not a link */ }
   });
@@ -3707,12 +3628,9 @@ if (!app.requestSingleInstanceLock()) {
         return f ? net.fetch(pathToFileURL(f).toString()) : new Response('Not found', { status: 404 });
       }
       if (hostname === 'calendar') return net.fetch(pathToFileURL(page('calendar.html')).toString());
-      // The Schoology app is an add-on: until you get it, a small page offers to download it.
-      if (hostname === 'schoology' || hostname === 'classes') {
-        const file = new URL(req.url).pathname.slice(1);
-        if (addons.installed('schoology')) return addons.serve('schoology', file) || new Response('Not found', { status: 404 });
-        return net.fetch(pathToFileURL(page('schoology-get.html')).toString());
-      }
+      // Stratos' look for Schoology is an add-on: this page offers it, then takes you to your
+      // school's Schoology.
+      if (hostname === 'schoology' || hostname === 'classes') return net.fetch(pathToFileURL(page('schoology-get.html')).toString());
       // the app's own icons (tab favicons for the new tab page and Settings), nothing else
       if (hostname === 'assets') {
         const name = new URL(req.url).pathname.slice(1);

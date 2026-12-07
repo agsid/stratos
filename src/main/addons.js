@@ -1,4 +1,5 @@
-// Optional parts of Stratos that are only downloaded when you want them (the Schoology app).
+// Optional parts of Stratos that are only downloaded when you want them (the Schoology add-on,
+// which gives your school's Schoology pages Stratos' look).
 // Each release has <name>.addon.json next to the installers: { name, version, files: { file: text } }.
 // The app is built knowing each add-on's SHA-256 (addon-hashes.json, written by
 // build/pack-addons.js), so a download is only installed if it's exactly what was released.
@@ -14,7 +15,6 @@ try { HASHES = require('./addon-hashes.json'); } catch { /* from source: no hash
 const REPO = 'agsid/stratos';
 const KNOWN = ['schoology'];
 const FILE_RE = /^[a-z0-9_-]+\.(html|js|css|svg)$/;
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml' };
 let root = null;
 const busy = new Map();
 
@@ -53,7 +53,7 @@ async function install(name) {
   const job = (async () => {
     const { pack, sha } = fromSource() ? readSource(name) : await download(name);
     const names = Object.keys(pack.files || {});
-    if (!names.length || !names.includes('index.html') || !names.every((f) => FILE_RE.test(f))) throw new Error('Broken add-on');
+    if (!names.length || !names.includes('wrap.js') || !names.every((f) => FILE_RE.test(f))) throw new Error('Broken add-on');
     // Write to a fresh folder, then swap it in, so a half-written add-on never runs.
     const tmp = `${dirOf(name)}.new`;
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -80,13 +80,23 @@ async function refreshAll(log) {
     if (m && m.version !== app.getVersion()) { try { await install(name); } catch (e) { log?.(`[addons] ${name}: ${e.message}`); } }
   }
 }
-// A file of an installed add-on, for its stratos:// page.
-function serve(name, file) {
-  const f = file || 'index.html';
+// An installed add-on's files (from the repo when running from source, so edits show at once).
+function read(name, f) {
   const m = manifest(name);
   if (!m || !FILE_RE.test(f) || !m.files.includes(f)) return null;
   const p = path.join(fromSource() && fs.existsSync(path.join(srcDir(name), f)) ? srcDir(name) : dirOf(name), f);
-  try { return new Response(fs.readFileSync(p), { headers: { 'content-type': TYPES[f.split('.').pop()] } }); } catch { return null; }
+  try { return fs.readFileSync(p, 'utf8'); } catch { return null; }
+}
+// What a page the add-on runs on gets: one script, with its styles in it (wrap.js first).
+const BUNDLES = { schoology: { css: ['app.css'], js: ['wrap.js', 'app.js', 'home.js', 'pages.js'] } };
+function bundle(name) {
+  const b = BUNDLES[name];
+  if (!b || !installed(name)) return null;
+  const css = b.css.map((f) => read(name, f));
+  const js = b.js.map((f) => read(name, f));
+  if ([...css, ...js].some((x) => x == null)) return null;
+  // The styles go in with the scripts: the page's own stylesheets are taken out first.
+  return `(() => {\nconst SC_CSS = ${JSON.stringify(css.join('\n'))};\n${js.join('\n;\n')}\n})();`;
 }
 
-module.exports = { init, installed, installing, install, remove, refreshAll, serve };
+module.exports = { init, installed, installing, install, remove, refreshAll, bundle };

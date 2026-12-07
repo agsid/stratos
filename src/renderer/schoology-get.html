@@ -27,6 +27,9 @@
     button:disabled { opacity: .7; cursor: default; }
     small { display: block; color: var(--muted); margin-top: 14px; font-size: 12px; }
     .err { color: #f87171; margin-top: 12px; min-height: 1em; }
+    .where { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
+    .where input { font: inherit; height: 42px; width: 260px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--fg); outline: 0; }
+    .where input:focus { border-color: var(--accent); }
   </style>
 </head>
 <body>
@@ -36,29 +39,48 @@
       <div style="--r:7deg; right:10px; top:44px; transform: rotate(7deg); background: linear-gradient(135deg,#2fa596,#155a52); animation-delay:.12s"><b>Chemistry</b></div>
       <div style="--r:-1deg; left:95px; top:8px; transform: rotate(-1deg); background: linear-gradient(135deg,#e0664f,#7a2a1c); animation-delay:.2s"><i>NOW</i><b>English 11</b></div>
     </div>
-    <h1>Schoology, rebuilt for Stratos</h1>
-    <p>A faster, cleaner way to use Schoology, right in your browser.</p>
+    <h1>Schoology, but nicer</h1>
+    <p>Stratos can give your school's Schoology a clean look. Same Schoology, same login.</p>
     <ul>
       <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Every class as a card, with the one you're in right now on top</span></li>
       <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Assignments with what's due, what you turned in and your score</span></li>
       <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Grades by class, category and assignment, plus your calendar</span></li>
     </ul>
-    <button id="get">Get the Schoology app</button>
-    <small>It's an add-on, so it's only downloaded if you want it. You can remove it in Settings › Calendar.</small>
+    <button id="get">Get Stratos' look for Schoology</button>
+    <div class="where" id="where" hidden><input id="host" placeholder="yourschool.schoology.com" spellcheck="false"><button id="go">Open Schoology</button></div>
+    <small id="foot">It's an add-on, so it's only downloaded if you want it. Turn it off or remove it any time in Settings › Calendar, or use "Classic view" on any page.</small>
     <div class="err" id="err"></div>
   </div>
   <script>
     const api = window.stratosClasses;
-    const btn = document.getElementById('get');
+    const $ = (id) => document.getElementById(id);
+    const btn = $('get');
+    // Once it's on: your school's Schoology, if Stratos knows it; otherwise ask where it is.
+    const goOn = (st) => {
+      if (st?.host) { location.href = `https://${st.host}/home`; return; }
+      btn.hidden = true; $('where').hidden = false; $('host').focus();
+      $('foot').textContent = 'Open your school\'s Schoology and log in as usual: it has Stratos\' look from now on.';
+    };
     btn.onclick = async () => {
       btn.disabled = true; btn.textContent = 'Getting it…';
-      document.getElementById('err').textContent = '';
+      $('err').textContent = '';
       const r = await api.install();
-      if (r?.ok) { location.reload(); return; }
+      if (r?.ok) { goOn(await api.state()); return; }
       btn.disabled = false; btn.textContent = 'Try again';
-      document.getElementById('err').textContent = r?.error || 'Something went wrong.';
+      $('err').textContent = r?.error || 'Something went wrong.';
     };
-    api.addon().then((s) => { if (s?.installed) location.reload(); });
+    const go = () => {
+      let h = $('host').value.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+      if (h && !h.includes('.')) h = `${h}.schoology.com`;
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.schoology\.com$/.test(h)) { $('err').textContent = 'Try something like yourschool.schoology.com (or app.schoology.com).'; return; }
+      location.href = `https://${h}/home`;
+    };
+    $('go').onclick = go;
+    $('host').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    Promise.all([api.addon(), api.state()]).then(([a, st]) => {
+      if (a?.installed && st?.on) goOn(st);
+      else if (a?.installed) btn.textContent = 'Turn on Stratos\' look';
+    });
   </script>
 </body>
 </html>

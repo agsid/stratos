@@ -57,9 +57,9 @@ COURSE_TABS.assignments = async (box, c) => {
 COURSE_TABS.materials = async (box, c, path) => {
   // path: folder ids from the top, e.g. ["0", "123", "456"]
   const ids = path.length ? path : ['0'];
-  if (!c.courseId) { box.innerHTML = errorBox({ status: 404 }, 'materials'); return; }
   const fid = ids[ids.length - 1];
-  const d = await get(`courses/${c.courseId}/folder/${fid}`);
+  // Schoology's "courses/<id>/folder" wants the section's id here.
+  const d = await get(`courses/${c.id}/folder/${fid}`);
   const items = d?.['folder-item'] || [];
   // Folder names for the breadcrumb, remembered as you go down.
   const names = JSON.parse(sessionStorage.getItem(`fn:${c.id}`) || '{}');

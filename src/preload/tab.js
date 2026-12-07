@@ -131,27 +131,70 @@ if (location.href.startsWith('stratos://calendar')) {
   });
 }
 
-// The Schoology app (stratos://schoology, an add-on) and its download page.
+// The page that offers Stratos' look for Schoology (stratos://schoology).
 if (/^stratos:\/\/(schoology|classes)(\/|$)/.test(location.href)) {
   contextBridge.exposeInMainWorld('stratosClasses', {
     state: () => ipcRenderer.invoke('classes:state'),
-    refresh: () => ipcRenderer.invoke('classes:refresh'),
-    connect: (host) => ipcRenderer.invoke('classes:connect', String(host || '')),
-    disconnect: () => ipcRenderer.invoke('classes:disconnect'),
-    link: (id, key) => ipcRenderer.invoke('classes:link', String(id), key ? String(key) : null),
-    hide: (id, on) => ipcRenderer.invoke('classes:hide', String(id), !!on),
-    me: () => ipcRenderer.invoke('classes:me'),
-    get: (path, fresh) => ipcRenderer.invoke('classes:get', String(path || ''), !!fresh),
-    open: (url) => ipcRenderer.send('classes:open', String(url || '')),
-    side: (url) => ipcRenderer.send('classes:side', String(url || '')),
-    mate: () => ipcRenderer.invoke('classes:mate'),
-    submit: (sid, gid, req) => ipcRenderer.invoke('classes:submit', String(sid), String(gid), req),
-    comment: (sid, aid, text) => ipcRenderer.invoke('classes:comment', String(sid), String(aid), String(text || '')),
-    onChange: (fn) => ipcRenderer.on('classes-changed', () => fn()),
     addon: () => ipcRenderer.invoke('addons:state', 'schoology'),
     install: () => ipcRenderer.invoke('addons:install', 'schoology'),
-    uninstall: () => ipcRenderer.invoke('addons:remove', 'schoology'),
   });
+}
+
+// Stratos' look on your school's Schoology (the Schoology add-on, addons/schoology/wrap.js).
+// Pages it covers are hidden until it has swapped them in, so the old page doesn't flash.
+// "Classic view" (#stratos-classic) shows Schoology's own pages in this tab until you go back.
+const SC_PAGE = /^\/(home(\/(course-dashboard|recent-activity|upcoming|assignments))?|course\/\d+(\/(materials|updates|student_grades|info))?|grades\/grades|calendar(\/.*)?|assignment\/\d+(\/info)?)?\/?$/;
+if (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.schoology\.com\//i.test(location.href) && window === window.top) {
+  let on = false;
+  try { on = ipcRenderer.sendSync('sc:wrap')?.on; } catch { /* no answer */ }
+  if (on) {
+    let classic = false;
+    try {
+      if (location.hash === '#stratos-classic') { sessionStorage.setItem('stratosClassic', '1'); history.replaceState(history.state, '', location.href.replace(/#stratos-classic$/, '')); }
+      classic = sessionStorage.getItem('stratosClassic') === '1';
+    } catch { /* storage blocked */ }
+    contextBridge.exposeInMainWorld('stratosClasses', {
+      state: () => ipcRenderer.invoke('classes:state'),
+      feed: (data) => ipcRenderer.invoke('classes:feed', data),
+      hide: (id, v) => ipcRenderer.invoke('classes:hide', String(id), !!v),
+      link: (id, key) => ipcRenderer.invoke('classes:link', String(id), key ? String(key) : null),
+      open: (url) => ipcRenderer.send('classes:open', String(url || '')),
+      side: (url) => ipcRenderer.send('classes:side', String(url || '')),
+      mate: () => ipcRenderer.invoke('classes:mate'),
+      matePdf: () => ipcRenderer.invoke('classes:matePdf'),
+      md5: (bytes) => ipcRenderer.invoke('classes:md5', bytes),
+      onChange: (fn) => ipcRenderer.on('classes-changed', () => fn()),
+      off: () => ipcRenderer.invoke('sc:off'),
+    });
+    // A small button back to Stratos' look, on Schoology's own pages.
+    const pill = () => {
+      if (/^\/(login|register|api|logout)/.test(location.pathname) || document.getElementById('stratos-sc-pill')) return;
+      const host = document.createElement('div');
+      host.id = 'stratos-sc-pill';
+      const root = host.attachShadow({ mode: 'closed' });
+      root.innerHTML = '<style>button{position:fixed;right:18px;bottom:18px;z-index:2147483646;height:36px;padding:0 15px;border:0;border-radius:18px;background:#131217;color:#eeedf3;font:600 12.5px/1 Inter,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 8px 24px -6px rgba(0,0,0,.5);cursor:pointer;transition:transform .3s cubic-bezier(.2,1.3,.4,1)}button:hover{transform:scale(1.05)}</style><button title="Back to Stratos\' look for Schoology">Stratos view</button>';
+      root.querySelector('button').onclick = () => {
+        try { sessionStorage.removeItem('stratosClassic'); } catch { /* storage blocked */ }
+        location.href = SC_PAGE.test(location.pathname) ? location.href.split('#')[0] : '/home';
+      };
+      document.body.append(host);
+    };
+    if (!classic && SC_PAGE.test(location.pathname)) {
+      const hide = webFrame.insertCSS('html{background:#131217!important}body{visibility:hidden!important}', { cssOrigin: 'user' });
+      const show = () => { try { webFrame.removeInsertedCSS(hide); } catch { /* gone */ } };
+      const safety = setTimeout(show, 10000);
+      document.addEventListener('DOMContentLoaded', async () => {
+        let ok = false;
+        try {
+          const js = await ipcRenderer.invoke('sc:bundle');
+          if (js) { await webFrame.executeJavaScript(js); ok = true; }
+        } catch { /* a page it doesn't cover after all (or it broke): Schoology's own page */ }
+        clearTimeout(safety);
+        show();
+        if (!ok) pill();
+      }, { once: true });
+    } else document.addEventListener('DOMContentLoaded', pill, { once: true });
+  }
 }
 
 // Tiny API for Stratos' own new tab page.

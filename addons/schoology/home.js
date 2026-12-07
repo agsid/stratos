@@ -1,19 +1,6 @@
 // Home: every class as a card (the one you're in now on top), with the calendar and your
-// grades in the right-hand quarter. Also the "connect Schoology" screen.
+// grades in the right-hand quarter.
 'use strict';
-
-VIEWS.connect = (el) => {
-  const cols = PALETTE.slice(0, 9);
-  el.innerHTML = `<div class="connect view">
-    <div class="art">${cols.map((c, i) => `<i style="background: linear-gradient(135deg, ${c}, color-mix(in srgb, ${c} 50%, #0d0c12)); animation-delay:${i * 50}ms"></i>`).join('')}</div>
-    <h2>Connect your Schoology</h2>
-    <p>Your classes, assignments and grades, in one clean place. The class you're in right now is always on top.</p>
-    <div class="rowc"><input id="host" value="${esc(S.host || '')}" placeholder="yourschool.schoology.com" spellcheck="false"><button class="btn primary" id="go">${S.connecting ? 'Connecting…' : 'Connect'}</button></div>
-    <small>Stratos opens Schoology's API page. Log in and check "I am human": Stratos reveals your key,<br>closes the page and keeps the key encrypted on this computer. It's only ever sent to Schoology.</small>
-  </div>`;
-  app.replaceChildren(el);
-  $('#go').onclick = () => api.connect($('#host').value);
-};
 
 let showHidden = false;
 let calMonth = null;    // first day of the month the mini calendar shows
@@ -139,7 +126,7 @@ VIEWS.home = async (el) => {
   const hiddenCards = cards.filter((c) => c.hidden);
   let html = `<div class="home"><div>
     <div class="hello"><h1>Classes</h1><div class="sub">${esc(subline())}</div></div>`;
-  if (S.error === 'auth') html += '<div class="banner"><span>Schoology isn\'t accepting Stratos\' key anymore (it may have been reset).</span><button class="btn primary" id="reconnect">Reconnect</button></div>';
+  if (S.error === 'auth') html += '<div class="banner"><span>You\'re logged out of Schoology.</span><button class="btn primary" data-relogin>Log in again</button></div>';
   else if (S.error) html += `<div class="banner"><span>Couldn't reach Schoology: ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
   if (!cards.length) {
     html += S.loading || !S.at ? `<div class="grid">${'<div class="skel" style="height:176px"></div>'.repeat(6)}</div>` : '<div class="note">Schoology didn\'t list any classes for this account.</div>';
@@ -176,7 +163,6 @@ function wireHome(el) {
     if (go) location.hash = go.dataset.go;
   });
   el.querySelector('#toggleHidden')?.addEventListener('click', (e) => { e.stopPropagation(); showHidden = !showHidden; render(true); });
-  el.querySelector('#reconnect')?.addEventListener('click', () => api.connect(S.host));
   el.querySelector('#retry')?.addEventListener('click', async () => { S = await api.refresh(); got = Date.now(); render(true); });
 }
 async function refreshAside(el) {
@@ -192,7 +178,7 @@ function cardMenu(anchor, c) {
   items.push(c.hidden
     ? { label: 'Show this class', run: async () => { S = await api.hide(c.id, false); render(true); } }
     : { label: 'Hide this class', run: async () => { S = await api.hide(c.id, true); render(true); } });
-  items.push({ label: 'Open in Schoology', run: () => api.open(`https://${S.host}/course/${c.id}/materials`) });
+  items.push({ label: 'Classic view', run: () => api.classic(`https://${S.host}/course/${c.id}/materials`) });
   items.push({ sep: true }, { title: 'Same class as…' });
   for (const k of S.classes) items.push({ label: k.name, color: k.color, on: c.cls?.key === k.key, run: async () => { S = await api.link(c.id, k.key); render(true); } });
   if (!S.classes.length) items.push({ title: 'Set up your schedule in Settings › School' });

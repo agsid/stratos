@@ -610,11 +610,11 @@
           <div style="display:flex;gap:8px;flex:none"><input class="field" id="scHost" placeholder="wilton.schoology.com" spellcheck="false" style="width:230px"><button class="btn accent" id="scGo">Get assignments</button></div>
         </div>
         <div class="row">
-          <div class="label"><b>Schoology app</b><small id="scAppNote">Schoology rebuilt: your classes, assignments, grades and calendar. It's an add-on, downloaded only if you want it.</small></div>
-          <div style="display:flex;gap:8px;flex:none"><button class="btn danger" id="scAppRemove" hidden>Remove</button><button class="btn" id="classesOpen">Open</button></div>
+          <div class="label"><b>Stratos' look on Schoology</b><small id="scAppNote">Your school's Schoology, cleaner: every class as a card (the one you're in on top), with your grades and calendar beside them. Same Schoology, same login. It's an add-on, downloaded only if you want it.</small></div>
+          <div style="display:flex;gap:8px;flex:none;align-items:center"><button class="btn danger" id="scAppRemove" hidden>Remove</button><button class="btn" id="classesOpen">Get it</button><label class="switch" id="scWrapSw" hidden title="Use Stratos' look on Schoology"><input type="checkbox" data-key="scWrap"><span></span></label></div>
         </div>
         <div class="row">
-          <div class="label"><b>Suggest it on schoology.com</b><small>Now and then, when you visit Schoology, Stratos mentions the app.</small></div>
+          <div class="label"><b>Suggest it on schoology.com</b><small>Now and then, when you visit Schoology, Stratos mentions it.</small></div>
           <label class="switch"><input type="checkbox" data-key="scPromo"><span></span></label>
         </div>
         <div class="row col">
@@ -1135,14 +1135,24 @@
     });
     $('#calUrl').onkeydown = (e) => { if (e.key === 'Enter') calAdd(); };
     $('#calOpen').onclick = (e) => { e.preventDefault(); api.openCalendar(); };
-    $('#classesOpen').onclick = () => api.openClasses();
+    $('#classesOpen').onclick = async () => {
+      const st = await api.addonState('schoology');
+      if (st?.installed) { api.openClasses(); return; }
+      $('#classesOpen').disabled = true; $('#classesOpen').textContent = 'Getting it…';
+      const r = await api.addonInstall('schoology');
+      $('#classesOpen').disabled = false;
+      if (r?.error) $('#scAppNote').textContent = `Couldn't get it: ${r.error}`;
+      await scApp();
+      const sw = $('#scWrapSw input'); if (sw) sw.checked = true;
+    };
     const scApp = async () => {
       const st = await api.addonState('schoology');
       $('#scAppRemove').hidden = !st?.installed;
+      $('#scWrapSw').hidden = !st?.installed;
       $('#classesOpen').textContent = st?.installed ? 'Open' : 'Get it';
     };
     $('#scAppRemove').onclick = async () => {
-      if (!confirm('Remove the Schoology app? Stratos also forgets your Schoology key. You can get it again any time.')) return;
+      if (!confirm('Remove Stratos\' look for Schoology? Schoology goes back to its own look. You can get it again any time.')) return;
       await api.addonRemove('schoology'); scApp();
     };
     scApp();
