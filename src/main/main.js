@@ -2690,15 +2690,23 @@ function sideManifestPath(ext) {
   const m = ext?.manifest || {};
   return m.side_panel?.default_path || null;
 }
-function sidePathFor(id) {
+// Per-tab options (chrome.sidePanel.setOptions with a tabId): extension id -> Map(tab id -> { enabled, path }).
+// They beat the extension's global options on that tab, like in Chrome. Some extensions (ChatGPT)
+// turn their panel off everywhere and on only for the tab it was opened in. Kept in memory only.
+const sideTabs = new Map();
+let sideAway = null; // extension whose per-tab panel was hidden because another tab is showing
+function sidePathFor(id, tabId = activeWc()?.id) {
   const ext = session.defaultSession.extensions.getExtension(id);
   if (!ext) return null;
   const c = sideConf[id] || {};
+  const t = sideTabs.get(id)?.get(tabId);
+  if (t?.enabled === false) return null;
+  if (t?.enabled === true || t?.path) return t.path || c.path || sideManifestPath(ext) || null;
   if (c.enabled === false) return null;
-  return c.path || sideManifestPath(ext) || c.tabPath || null;
+  return c.path || sideManifestPath(ext) || null;
 }
 function extSideIds() {
-  try { return session.defaultSession.extensions.getAllExtensions().filter((x) => sidePathFor(x.id)).map((x) => x.id); } catch { return []; }
+  try { return session.defaultSession.extensions.getAllExtensions().filter((x) => sidePathFor(x.id) || sideManifestPath(x)).map((x) => x.id); } catch { return []; }
 }
 // About a third of the page, 300-420px, but never more than 42% so a narrow page stays usable.
 function sidePanelWidth(b) { return Math.round(Math.min(420, Math.max(Math.min(300, b.width * 0.42), b.width * 0.34))); }
@@ -2712,8 +2720,8 @@ function placeSidePanel(b) {
   if (typeof sidePanel.view.setBorderRadius === 'function') sidePanel.view.setBorderRadius(settings.radius);
   sidePanel.view.setVisible(true);
 }
-function openSidePanel(id) {
-  const rel = sidePathFor(id);
+function openSidePanel(id, tabId) {
+  const rel = sidePathFor(id, tabId ?? activeWc()?.id);
   if (!rel) return false;
   const ext = session.defaultSession.extensions.getExtension(id);
   let url;
@@ -2721,6 +2729,7 @@ function openSidePanel(id) {
   if (!url.startsWith(`chrome-extension://${id}/`)) return false;
   if (sidePanel?.id === id) { if (sidePanel.view.webContents.getURL() !== url) sidePanel.view.webContents.loadURL(url); return true; }
   closeSidePanel(true);
+  sideAway = null;
   const view = new WebContentsView({ webPreferences: { session: session.defaultSession, sandbox: true, contextIsolation: true } });
   view.setBackgroundColor('#00000000');
   sidePanel = { id, name: ext?.name || 'Extension', view, head: null };
@@ -2735,6 +2744,7 @@ function openSidePanel(id) {
 }
 function closeSidePanel(quiet) {
   if (!sidePanel) return;
+  if (!quiet) sideAway = null;
   const { view } = sidePanel;
   sidePanel = null;
   try { win.contentView.removeChildView(view); } catch { /* window closing */ }
@@ -2757,19 +2767,37 @@ function setupSidePanels() {
   handle('sidePanel.getPanelBehavior', ({ extension }) => ({ openPanelOnActionClick: !!sideConf[extension.id]?.onClick }));
   handle('sidePanel.setOptions', ({ extension }, o = {}) => {
     const c = conf(extension.id);
-    // Stratos has one panel, not one per tab: a per-tab page is kept as the fallback.
-    if (o.tabId != null) { if (typeof o.path === 'string') { c.tabPath = o.path.slice(0, 500); saveSideConf(); push(); } return; }
+    // Options for one tab. Stratos shows one panel at a time: a panel turned off for the tab
+    // being looked at hides, and comes back when its tab is shown again (Chrome does the same).
+    if (o.tabId != null) {
+      if (!sideTabs.has(extension.id)) sideTabs.set(extension.id, new Map());
+      const m = sideTabs.get(extension.id);
+      const t = { ...(m.get(o.tabId) || {}) };
+      if (typeof o.path === 'string') t.path = o.path.slice(0, 500);
+      if (typeof o.enabled === 'boolean') t.enabled = o.enabled;
+      m.set(o.tabId, t);
+      if (o.tabId === activeWc()?.id) {
+        if (t.enabled === false && sidePanel?.id === extension.id) { closeSidePanel(true); sideAway = extension.id; layout(); }
+        else if (t.enabled === true && !sidePanel && sideAway === extension.id) openSidePanel(extension.id, o.tabId);
+      }
+      push();
+      return;
+    }
     if (typeof o.path === 'string') c.path = o.path.slice(0, 500);
     if (typeof o.enabled === 'boolean') c.enabled = o.enabled;
     saveSideConf();
     if (c.enabled === false && sidePanel?.id === extension.id) closeSidePanel();
     push();
   });
-  handle('sidePanel.getOptions', ({ extension }) => {
+  handle('sidePanel.getOptions', ({ extension }, o = {}) => {
     const c = sideConf[extension.id] || {};
-    return { path: c.path || sideManifestPath(extension) || c.tabPath || undefined, enabled: c.enabled !== false };
+    const t = o.tabId != null ? sideTabs.get(extension.id)?.get(o.tabId) : null;
+    if (t) return { path: t.path || c.path || sideManifestPath(extension) || undefined, enabled: t.enabled !== false };
+    return { path: c.path || sideManifestPath(extension) || undefined, enabled: c.enabled !== false };
   });
-  handle('sidePanel.open', ({ extension }) => { openSidePanel(extension.id); });
+  handle('sidePanel.open', ({ extension }, o = {}) => {
+    if (!openSidePanel(extension.id, o.tabId ?? activeWc()?.id)) throw new Error('No active side panel for this tab');
+  });
 
   // chrome.debugger, for extensions that asked for it in their manifest. Only web pages in
   // tabs can be attached to (never Stratos' own pages), and the user is told when it starts.
@@ -2828,7 +2856,7 @@ function setupSidePanels() {
     const wc = t.view.webContents;
     return { id: String(wc.id), tabId: wc.id, type: 'page', title: wc.getTitle(), url: wc.getURL(), attached: attached.has(wc.id) };
   }));
-  handle('sidePanel.close', ({ extension }) => { if (sidePanel?.id === extension.id) closeSidePanel(); });
+  handle('sidePanel.close', ({ extension }) => { if (sidePanel?.id === extension.id) closeSidePanel(); if (sideAway === extension.id) sideAway = null; });
   // Clicking an extension that lives in a side panel toggles the panel (Chrome does this when
   // the extension asks for it; Stratos also does it when there's nothing else to open).
   const ba = extensions.api.browserAction;
@@ -2846,7 +2874,7 @@ function setupSidePanels() {
     }
     return click(details);
   };
-  session.defaultSession.extensions.on('extension-unloaded', (_e, ext) => { if (sidePanel?.id === ext.id) closeSidePanel(); delete sideConf[ext.id]; saveSideConf(); push(); });
+  session.defaultSession.extensions.on('extension-unloaded', (_e, ext) => { if (sidePanel?.id === ext.id) closeSidePanel(); if (sideAway === ext.id) sideAway = null; sideTabs.delete(ext.id); delete sideConf[ext.id]; saveSideConf(); push(); });
 }
 
 // Popup menus would otherwise collapse the hover sidebar the moment they open.
