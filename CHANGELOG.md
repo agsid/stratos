@@ -3,6 +3,15 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.65
+- Stratos for Mac: one download for Intel and Apple silicon Macs. The first time, open it
+  from System Settings › Privacy & Security › Open Anyway. Macs get a Download button when
+  there's a new version.
+- Stratos' look on Schoology now restyles Schoology's own pages instead of rebuilding them,
+  so everything Schoology shows is there, materials included. On the home page the class
+  you're in goes first. "Classic view" shows Schoology's own look.
+- The Schoology add-on is much smaller (about 20 KB).
+
 ## 1.3.6
 - Stratos' look on Schoology: your school's own Schoology pages get the clean look (every
   class as a card, the one you're in on top, grades and calendar beside them), right on
