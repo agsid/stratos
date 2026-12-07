@@ -1171,6 +1171,11 @@ async function paletteQuery(q) {
   const results = [];
   const looksUrl = toUrl(q) && !toUrl(q).startsWith(SEARCH[settings.search].url.split('%s')[0]);
   const site = visitedSite(q);
+  // "scho…" goes straight to your school's Schoology (with Stratos' look when that's on).
+  if (ql.length >= 3 && 'schoology'.startsWith(ql)) {
+    const h = schoology.host();
+    results.push({ type: 'schoology', value: 'schoology', title: 'Schoology', url: h ? `https://${h}/home` : undefined, favicon: faviconFor(`https://${h || 'app.schoology.com'}/`), hint: 'Open' });
+  }
   if (looksUrl) results.push({ type: 'url', value: toUrl(q), title: site ? hostOf(site) : q, url: site || undefined, favicon: faviconFor(site || toUrl(q)), hint: 'Visit' });
   results.push({ type: 'search', value: q, title: q, hint: `Search ${SEARCH[settings.search].name}` });
   for (const id of order) {
@@ -3260,6 +3265,7 @@ function setupIpc() {
     closePalette();
     if (r.type === 'tab') return activate(r.value);
     if (r.type === 'newtab') return newTab();
+    if (r.type === 'schoology') return openClasses();
     const url = r.type === 'search' ? SEARCH[settings.search].url.replace('%s', encodeURIComponent(r.value)) : toUrl(r.value);
     if (url) createTab({ url, index: settings.newTabPosition === 'next' ? nextIndex() : undefined, private: inPrivate() });
   });

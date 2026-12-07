@@ -3,6 +3,10 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.66
+- Type "scho" in the search bar and Schoology comes up first: press Enter to go to your
+  school's Schoology (or the tab you already have open).
+
 ## 1.3.65
 - Stratos for Mac: one download for Intel and Apple silicon Macs. The first time, open it
   from System Settings › Privacy & Security › Open Anyway. Macs get a Download button when
