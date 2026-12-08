@@ -200,7 +200,7 @@ function closeTab(node, id) {
   setTimeout(() => send('close', id), 160);
 }
 function essNode(t) {
-  const n = el('div', `ess${t.id === S.activeId ? ' active' : ''}`);
+  const n = el('div', `ess${t.id === S.activeId ? ' active' : ''}${t.discarded ? ' zzz' : ''}`);
   // Its name in the bookmarks-bar layout: the saved title, or the site's name for a bare address.
   let name = t.pinTitle || t.title || '';
   if (!name || /^[a-z]+:\/\//i.test(name)) { try { name = new URL(name || t.url).hostname.replace(/^www\./, ''); } catch { name = name || 'Untitled'; } }

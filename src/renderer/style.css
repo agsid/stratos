@@ -97,6 +97,10 @@ body.right #sidebar { left: auto; right: var(--m); }
 .ess.active { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent), 0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent); }
 .ess img, .ess .letter { width: 22px; height: 22px; }
 .ess .etitle { display: none; }
+/* not open right now: grey and a little faded, back to full color on hover */
+.ess.zzz img, .ess.zzz .letter { filter: grayscale(1); opacity: .55; transition: filter .2s, opacity .2s; }
+.ess.zzz .etitle { opacity: .6; }
+.ess.zzz:hover img, .ess.zzz:hover .letter { filter: none; opacity: 1; }
 .ess .dotplay { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 
 /* ------------------------------------------------------------ url bar */
