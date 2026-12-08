@@ -211,6 +211,8 @@ const FIREFOX_UA = {
   win32: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0',
   darwin: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0',
 }[process.platform] || 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0';
+const CH_UA = `"Not:A-Brand";v="8", "Chromium";v="${process.versions.chrome.split('.')[0]}"`;
+const CH_PLATFORM = `"${process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux'}"`;
 const SSO_HOSTS = /^(accounts\.google\.com|accounts\.youtube\.com|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com|github\.com)$/i;
 const isGoogleSignIn = (u) => /^https:\/\/accounts\.google\.com(\/|$)/i.test(u || '');
 let chromeUA = '';
@@ -331,6 +333,14 @@ function setupPrivacy(ses) {
     if (isGoogleSignIn(d.url)) {
       for (const k of Object.keys(h)) if (/^sec-ch-ua/i.test(k) || k.toLowerCase() === 'user-agent') delete h[k];
       h['User-Agent'] = FIREFOX_UA;
+    }
+    else if (/^https:/.test(d.url) && !Object.keys(h).some((k) => /^sec-ch-ua$/i.test(k))) {
+      // Chrome sends these with every secure request, matching navigator.userAgentData;
+      // Electron leaves them out once the user agent is changed, which Cloudflare and other
+      // bot checks notice ("unsupported browser").
+      h['sec-ch-ua'] = CH_UA;
+      h['sec-ch-ua-mobile'] = '?0';
+      h['sec-ch-ua-platform'] = CH_PLATFORM;
     }
     if (d.resourceType !== 'mainFrame' && thirdParty(d)) {
       for (const k of Object.keys(h)) if (k.toLowerCase() === 'cookie') delete h[k];
