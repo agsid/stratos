@@ -7,10 +7,63 @@ try {
     const r = ipcRenderer.sendSync('drift:cosmetics', location.href);
     if (r) {
       if (r.styles) webFrame.insertCSS(r.styles, { cssOrigin: 'user' });
-      for (const s of r.scripts || []) webFrame.executeJavaScript(s).catch(() => {});
+      // Each scriptlet in its own block: several declare the same helpers (class JSONPath…),
+      // which would clash at the top level and take the whole scriptlet down with them.
+      for (const s of r.scripts || []) webFrame.executeJavaScript(`{\n${s}\n}`).catch(() => {});
     }
   }
 } catch { /* never break the page */ }
+
+// The camera and microphone you picked in Stratos' permission popup: when a site asks for
+// "a microphone" without naming one, it gets the one you picked. Device names are matched
+// in the page (ids differ per site). Updates arrive with a private event name only this
+// preload and the page's wrapper know.
+if (/^https?:/.test(location.href)) {
+  let pref = {};
+  try { pref = ipcRenderer.sendSync('perm:devices') || {}; } catch { /* none */ }
+  const ev = `sx-media-${Math.random().toString(36).slice(2)}`;
+  webFrame.executeJavaScript(`(() => {
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return;
+    let pref = ${JSON.stringify({ audio: typeof pref.audio === 'string' ? pref.audio : '', video: typeof pref.video === 'string' ? pref.video : '' })};
+    document.addEventListener(${JSON.stringify(ev)}, (e) => { try { pref = JSON.parse(e.detail); } catch {} });
+    const orig = md.getUserMedia.bind(md);
+    const named = (c) => c && typeof c === 'object' && 'deviceId' in c;
+    const kindOf = { audio: 'audioinput', video: 'videoinput' };
+    async function pick(c) {
+      if (!c || typeof c !== 'object') return null;
+      const want = ['audio', 'video'].filter((k) => c[k] && pref[k] && !named(c[k]));
+      if (!want.length) return null;
+      const list = await md.enumerateDevices();
+      let out = null;
+      for (const k of want) {
+        const d = list.find((x) => x.kind === kindOf[k] && x.label === pref[k]);
+        if (d && d.deviceId) { out = out || { ...c }; out[k] = { ...(typeof c[k] === 'object' ? c[k] : {}), deviceId: { exact: d.deviceId } }; }
+      }
+      return out;
+    }
+    const wrapped = async function getUserMedia(c) {
+      let better = null;
+      try { better = await pick(c); } catch {}
+      if (better) { try { return await orig(better); } catch {} }
+      const s = await orig(c);
+      // The first time, device names only become readable once you've allowed it: switch to
+      // the one you picked now, if this isn't it.
+      try {
+        const again = await pick(c);
+        const wrong = again && ['audio', 'video'].some((k) => again[k] && named(again[k]) && s.getTracks().some((t) => t.kind === k && t.label !== pref[k]));
+        if (wrong) { const s2 = await orig(again); s.getTracks().forEach((t) => t.stop()); return s2; }
+      } catch {}
+      return s;
+    };
+    Object.defineProperty(wrapped, 'name', { value: 'getUserMedia' });
+    wrapped.toString = () => 'function getUserMedia() { [native code] }';
+    md.getUserMedia = wrapped;
+  })()`).catch(() => {});
+  ipcRenderer.on('media-devices', (_e, d) => {
+    document.dispatchEvent(new CustomEvent(ev, { detail: JSON.stringify({ audio: d?.audio || '', video: d?.video || '' }) }));
+  });
+}
 
 // Google sign-in: hide the Chrome-only properties so the page matches the Firefox user
 // agent Stratos sends there (see main.js). Runs before Google's own scripts.

@@ -1,0 +1,187 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src mediastream: blob:; img-src data:">
+  <title>Permission</title>
+  <style>
+    :root { --accent: #8b7cf6; --bg: #141318; --fg: #ecebf2; --muted: rgba(236,235,242,.58); --line: rgba(255,255,255,.09); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: transparent; color: var(--fg); font: 500 13px/1.4 "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; overflow: hidden; }
+    .card {
+      margin: 4px; padding: 16px; border-radius: 18px;
+      background: color-mix(in srgb, var(--bg) 92%, #fff);
+      border: 1px solid var(--line);
+      box-shadow: 0 24px 60px -18px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.05);
+      transform-origin: top left;
+    }
+    body.on .card { animation: pop .28s cubic-bezier(.2,1.3,.4,1); }
+    @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+    .head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+    .ic { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+    .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .head b { display: block; font-size: 14px; font-weight: 700; word-break: break-all; }
+    .head span { color: var(--muted); }
+    .dev { margin-bottom: 12px; }
+    .dev label { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+    select {
+      width: 100%; height: 36px; padding: 0 32px 0 11px; border-radius: 11px; border: 1px solid var(--line);
+      background: rgba(255,255,255,.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aaa' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
+      color: var(--fg); font: inherit; outline: 0; appearance: none; cursor: pointer;
+    }
+    select:focus { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+    option { background: #1c1b22; }
+    .meter { display: flex; gap: 3px; height: 10px; margin-top: 8px; }
+    .meter i { flex: 1; border-radius: 3px; background: rgba(255,255,255,.08); transition: background .06s; }
+    .meter i.lit { background: #4ade80; }
+    .meter i.lit.hi { background: #f5c451; }
+    .video { position: relative; margin-top: 8px; aspect-ratio: 16 / 9; border-radius: 13px; overflow: hidden; background: #0b0b0f; border: 1px solid var(--line); }
+    .video video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+    .video .note { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12px; padding: 12px; text-align: center; }
+    .foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+    .foot small { flex: 1; color: var(--muted); font-size: 11.5px; }
+    button { height: 34px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--fg); font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; transition: background .15s, transform .25s cubic-bezier(.2,1.3,.4,1); }
+    button:hover { background: rgba(255,255,255,.11); }
+    button:active { transform: scale(.95); }
+    button.allow { background: var(--accent); border-color: transparent; color: #fff; }
+    button:focus { outline: none; }
+    button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, #fff); outline-offset: 2px; }
+    button.allow:hover { filter: brightness(1.1); background: var(--accent); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="head">
+      <div class="ic" id="ic"></div>
+      <div><b id="host"></b><span id="what"></span></div>
+    </div>
+    <div class="dev" id="micBox" hidden>
+      <label>Microphone</label>
+      <select id="mic"></select>
+      <div class="meter" id="meter"></div>
+    </div>
+    <div class="dev" id="camBox" hidden>
+      <label>Camera</label>
+      <select id="cam"></select>
+      <div class="video"><video id="video" autoplay muted playsinline></video><div class="note" id="camNote">Starting camera…</div></div>
+    </div>
+    <div class="foot">
+      <small id="remember"></small>
+      <button id="block">Block</button>
+      <button id="allow" class="allow">Allow</button>
+    </div>
+  </div>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const ICONS = {
+      mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+      cam: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/>',
+      geolocation: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+      notifications: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+      other: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>',
+    };
+    for (let i = 0; i < 16; i++) $('#meter').append(document.createElement('i'));
+    let req = null, streams = { audio: null, video: null }, raf = 0, ac = null, answered = false;
+
+    function stop(kind) {
+      const s = streams[kind];
+      if (s) s.getTracks().forEach((t) => t.stop());
+      streams[kind] = null;
+      if (kind === 'audio') { cancelAnimationFrame(raf); if (ac) { ac.close().catch(() => {}); ac = null; } $('#meter').querySelectorAll('i').forEach((b) => b.className = ''); }
+      if (kind === 'video') $('#video').srcObject = null;
+    }
+    // Fill a device list, choosing the one you used last (by name) when it's there.
+    async function fill(kind) {
+      const sel = kind === 'audio' ? $('#mic') : $('#cam');
+      const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === (kind === 'audio' ? 'audioinput' : 'videoinput'));
+      const cur = streams[kind]?.getTracks()[0]?.label;
+      sel.replaceChildren();
+      list.forEach((d, i) => {
+        const o = document.createElement('option');
+        o.value = d.deviceId;
+        o.textContent = d.label || (kind === 'audio' ? `Microphone ${i + 1}` : `Camera ${i + 1}`);
+        if (d.label && d.label === cur) o.selected = true;
+        sel.append(o);
+      });
+      if (!list.length) { const o = document.createElement('option'); o.textContent = kind === 'audio' ? 'No microphone found' : 'No camera found'; sel.append(o); sel.disabled = true; }
+    }
+    async function start(kind, deviceId) {
+      stop(kind);
+      const want = req?.devices?.[kind];
+      try {
+        let id = deviceId;
+        if (!id && want) {
+          const d = (await navigator.mediaDevices.enumerateDevices()).find((x) => x.label === want && x.kind === (kind === 'audio' ? 'audioinput' : 'videoinput'));
+          id = d && d.deviceId;
+        }
+        const c = id ? { deviceId: { exact: id } } : true;
+        const s = await navigator.mediaDevices.getUserMedia(kind === 'audio' ? { audio: c } : { video: c });
+        if (answered) { s.getTracks().forEach((t) => t.stop()); return; }
+        streams[kind] = s;
+        if (kind === 'audio') meter(s); else { $('#video').srcObject = s; $('#camNote').hidden = true; }
+      } catch (e) {
+        if (kind === 'video') { $('#camNote').hidden = false; $('#camNote').textContent = 'The camera is busy or unavailable. You can still allow it.'; }
+      }
+      await fill(kind).catch(() => {});
+    }
+    // A live level bar for the microphone.
+    function meter(s) {
+      ac = new AudioContext();
+      const an = ac.createAnalyser(); an.fftSize = 512;
+      ac.createMediaStreamSource(s).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      const bars = [...$('#meter').querySelectorAll('i')];
+      let level = 0;
+      const tick = () => {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0; for (const v of buf) sum += v * v;
+        const rms = Math.sqrt(sum / buf.length);
+        level = Math.max(rms * 9, level * 0.85);
+        const n = Math.min(bars.length, Math.round(level * bars.length));
+        bars.forEach((b, i) => b.className = i < n ? (i >= bars.length * 0.75 ? 'lit hi' : 'lit') : '');
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+    function answer(ok) {
+      if (answered || !req) return;
+      answered = true;
+      const label = (sel) => { const o = sel.selectedOptions[0]; return o && !sel.disabled ? o.textContent : undefined; };
+      const devices = req.kinds.includes('audio') || req.kinds.includes('video')
+        ? { audio: req.kinds.includes('audio') ? label($('#mic')) : undefined, video: req.kinds.includes('video') ? label($('#cam')) : undefined } : null;
+      stop('audio'); stop('video');
+      document.body.classList.remove('on');
+      window.perm.answer(ok, devices);
+    }
+    $('#allow').onclick = () => answer(true);
+    $('#block').onclick = () => answer(false);
+    $('#mic').onchange = () => start('audio', $('#mic').value);
+    $('#cam').onchange = () => start('video', $('#cam').value);
+    addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') answer(false);
+      else if (e.key === 'Enter' && document.activeElement?.tagName !== 'SELECT') answer(true);
+    });
+    new ResizeObserver(() => { window.perm.size($('#card').getBoundingClientRect().height + 12); scrollTo(0, 0); }).observe($('#card'));
+
+    window.perm.onOpen((d) => {
+      req = d; answered = false;
+      document.documentElement.style.setProperty('--accent', d.accent || '#8b7cf6');
+      document.documentElement.style.setProperty('--bg', d.bg || '#141318');
+      $('#host').textContent = d.host;
+      $('#what').textContent = `wants to ${d.what}`;
+      const audio = d.kinds.includes('audio'), video = d.kinds.includes('video');
+      $('#ic').innerHTML = `<svg viewBox="0 0 24 24">${ICONS[video ? 'cam' : audio ? 'mic' : ICONS[d.perm] ? d.perm : 'other']}</svg>`;
+      $('#micBox').hidden = !audio;
+      $('#camBox').hidden = !video;
+      $('#camNote').hidden = false; $('#camNote').textContent = 'Starting camera…';
+      $('#remember').textContent = d.remember ? 'Allow is remembered for this site.' : 'Only for this private tab.';
+      document.body.classList.remove('on'); void document.body.offsetWidth; document.body.classList.add('on');
+      if (audio) start('audio');
+      if (video) start('video');
+      $('#allow').focus({ preventScroll: true });
+      scrollTo(0, 0);
+    });
+  </script>
+</body>
+</html>

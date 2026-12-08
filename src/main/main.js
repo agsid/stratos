@@ -287,6 +287,123 @@ function topUrlFor(d) {
   try { return d.frame?.top?.url || d.referrer || ''; } catch { return d.referrer || ''; }
 }
 
+// ---------------------------------------------------------------- site permissions
+// Camera, microphone, location, notifications…: a site gets them only once you say so, in a
+// popup under the address bar (camera preview, mic level, which device to use). "Allow" is
+// remembered for that site; "Block" until Stratos is closed. Sites are keyed by origin
+// (scheme://host:port): Chromium sometimes adds a trailing "/", which made Allow never stick.
+const PERM_ASK = {
+  media: 'use your camera or microphone', geolocation: 'know your location',
+  notifications: 'show notifications', 'clipboard-read': 'see what you copy',
+  midi: 'use MIDI devices', midiSysex: 'use MIDI devices', openExternal: 'open an app on your computer',
+  'display-capture': 'see your screen', 'idle-detection': 'know when you are away',
+};
+const PERM_FILE = path.join(USER, 'permissions.json');
+let permStore = { sites: {}, devices: {} };
+try { const j = JSON.parse(fs.readFileSync(PERM_FILE, 'utf8')); if (j && typeof j === 'object') permStore = { sites: j.sites || {}, devices: j.devices || {} }; } catch { /* first run */ }
+const permSession = new Map(); // "origin|kind" -> true/false, until Stratos closes
+function savePerms() { try { fs.writeFileSync(PERM_FILE, JSON.stringify(permStore)); } catch { /* read-only */ } }
+function originOf(u) { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.origin : null; } catch { return null; } }
+function permKinds(perm, mediaTypes) {
+  if (perm !== 'media') return [perm];
+  const m = (mediaTypes || []).filter((x) => x === 'audio' || x === 'video');
+  return m.length ? m : ['audio', 'video'];
+}
+function permState(origin, kind) {
+  const k = `${origin}|${kind}`;
+  if (permSession.has(k)) return permSession.get(k);
+  const v = permStore.sites[origin]?.[kind];
+  return v === true ? true : null;
+}
+function setPerm(origin, kinds, ok, keep) {
+  for (const k of kinds) {
+    permSession.set(`${origin}|${k}`, ok);
+    if (keep && ok) (permStore.sites[origin] ||= {})[k] = true;
+  }
+  if (keep && ok) savePerms();
+}
+// One question at a time; a second request from the same site for the same things waits for
+// the first answer.
+let permView = null;
+let permQueue = Promise.resolve();
+let permCurrent = null;
+function askPermission(req) {
+  const run = permQueue.then(() => {
+    const st = req.kinds.map((k) => permState(req.origin, k));
+    if (st.every((x) => x === true)) return true;
+    if (st.some((x) => x === false)) return false;
+    return showPermission(req);
+  });
+  permQueue = run.catch(() => false);
+  return run;
+}
+async function showPermission(req) {
+  if (!win || win.isDestroyed()) return false;
+  if (!permView) {
+    permView = new WebContentsView({ webPreferences: { preload: preload('permission'), sandbox: true, contextIsolation: true } });
+    permView.setBackgroundColor('#00000000');
+    permView.setVisible(false);
+    permView.webContents.loadFile(page('permission.html'));
+    await new Promise((r) => permView.webContents.once('did-finish-load', r));
+  }
+  const host = (() => { try { return new URL(req.origin).host; } catch { return req.origin; } })();
+  let what = PERM_ASK[req.perm];
+  if (req.perm === 'media') what = req.kinds.length === 2 ? 'use your camera and microphone' : req.kinds[0] === 'video' ? 'use your camera' : 'use your microphone';
+  return new Promise((resolve) => {
+    const done = (ok, devices) => {
+      if (permCurrent?.done !== done) return;
+      permCurrent = null;
+      permView.setVisible(false);
+      req.wc?.isDestroyed?.() || req.wc?.focus?.();
+      setPerm(req.origin, req.kinds, ok, req.keep);
+      if (ok && devices && req.keep) {
+        for (const k of ['audio', 'video']) if (typeof devices[k] === 'string' && devices[k].length < 200) permStore.devices[k] = devices[k];
+        savePerms();
+      }
+      if (ok && devices) for (const t of tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.webContents.send('media-devices', permStore.devices);
+      resolve(ok);
+    };
+    permCurrent = { done, wc: req.wc };
+    // a closed or navigated-away tab can't use the answer
+    const gone = () => done(false);
+    req.wc?.once?.('destroyed', gone);
+    req.wc?.once?.('did-start-navigation', (e) => { if (e?.isMainFrame && !e.isSameDocument) gone(); });
+    placePermission(360);
+    win.contentView.addChildView(permView); // top-most
+    permView.setVisible(true);
+    permView.webContents.focus();
+    const ws = workspaces.find((w) => w.id === activeWs);
+    permView.webContents.send('open', { host, what, perm: req.perm, kinds: req.kinds, devices: permStore.devices, accent: ws?.color || '#8b7cf6', bg: settings.bg, remember: req.keep });
+  });
+}
+function placePermission(h) {
+  if (!permView || !win) return;
+  const [cw, ch] = win.getContentSize();
+  const r = contentRect || { x: 0, y: 0, width: cw, height: ch };
+  const w = Math.min(380, r.width - 16);
+  permView.setBounds({ x: Math.round(r.x + 10), y: Math.round(r.y + 10), width: w, height: Math.min(Math.round(h), r.height - 20) });
+}
+
+function cosmeticsFor(e, url) {
+  if (!engine || !settings.blockAds || typeof url !== 'string' || !/^https?:/.test(url)) return null;
+  const t = wcToTab.get(e.sender.id);
+  const top = t ? (t.pendingUrl || t.url) : url;
+  if (shieldsOff.has(hostOf(top))) return null;
+  const { hostname, domain } = parseDomain(url);
+  try {
+    const { styles, scripts } = engine.getCosmeticsFilters({
+      url, hostname, domain: domain || hostname,
+      getBaseRules: true, getInjectionRules: true, getExtendedRules: false,
+      getRulesFromHostname: true, getRulesFromDOM: false,
+    });
+    // YouTube: network blocking alone already keeps ads out of videos. One of the list's
+    // YouTube scriptlets stalls the next video you open (stuck buffering at 0:00), so they stay
+    // off there until it's found (see the scriptlet list in the 1.3.71 notes).
+    if (/(^|\.)youtube\.com$/.test(hostname)) return { styles, scripts: [] };
+    return { styles, scripts };
+  } catch { return null; }
+}
+
 function setupPrivacy(ses) {
   ses.webRequest.onBeforeRequest((d, cb) => {
     if (!isWeb(d.url)) return cb({});
@@ -383,60 +500,40 @@ function setupPrivacy(ses) {
   });
 
   // Cosmetic filtering: element-hiding CSS + scriptlets, fetched by the tab preload.
-  ipcMain.on('drift:cosmetics', (e, url) => {
-    e.returnValue = null;
-    if (!engine || !settings.blockAds || !/^https?:/.test(url)) return;
-    const t = wcToTab.get(e.sender.id);
-    const top = t ? (t.pendingUrl || t.url) : url;
-    if (shieldsOff.has(hostOf(top))) return;
-    const { hostname, domain } = parseDomain(url);
-    try {
-      const { styles, scripts } = engine.getCosmeticsFilters({
-        url, hostname, domain: domain || hostname,
-        getBaseRules: true, getInjectionRules: true, getExtendedRules: false,
-        getRulesFromHostname: true, getRulesFromDOM: false,
-      });
-      e.returnValue = { styles, scripts };
-    } catch { /* ignore */ }
-  });
+  // (Once for both sessions. A sync reply goes out the first time returnValue is set, so it's
+  // set exactly once, with the answer.)
+  if (!setupPrivacy.cosmetics) {
+    setupPrivacy.cosmetics = true;
+    ipcMain.on('drift:cosmetics', (e, url) => { e.returnValue = cosmeticsFor(e, url); });
+  }
 
-  // Permissions: never granted silently.
-  const decisions = new Map();
+  // Permissions: never granted silently. Asked in Stratos' own popup (see askPermission).
   const ALWAYS = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock']);
-  const ASK = {
-    media: 'use your camera or microphone', geolocation: 'know your location',
-    notifications: 'show notifications', 'clipboard-read': 'read your clipboard',
-    midi: 'use MIDI devices', midiSysex: 'use MIDI devices', openExternal: 'open an external app',
-    'display-capture': 'capture your screen', 'idle-detection': 'know when you are idle',
-  };
+  const keep = ses.isPersistent(); // private tabs remember nothing
   ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {
     if (ALWAYS.has(perm)) return cb(true);
-    if (!ASK[perm]) return cb(false);
-    let origin;
-    try { origin = new URL(details.requestingUrl).origin; } catch { return cb(false); }
-    let what = ASK[perm];
-    if (perm === 'media') {
-      const m = details.mediaTypes || [];
-      what = m.includes('video') && m.includes('audio') ? 'use your camera and microphone'
-        : m.includes('video') ? 'use your camera' : m.includes('audio') ? 'use your microphone' : what;
-    }
-    const key = `${origin}|${perm}|${(details.mediaTypes || []).join(',')}`;
-    if (decisions.has(key)) return cb(decisions.get(key));
-    const opts = {
-      type: 'question', buttons: ['Block', 'Allow'], defaultId: 0, cancelId: 0,
-      message: `${new URL(origin).host} wants to ${what}`,
-      detail: 'Your choice is remembered until Stratos is closed.',
-    };
-    let res;
-    try { res = await dialog.showMessageBox(win, opts); } catch { res = await dialog.showMessageBox(opts); }
-    const ok = res.response === 1;
-    decisions.set(key, ok);
+    if (permView && wc === permView.webContents) return cb(perm === 'media'); // the popup's own preview
+    if (!PERM_ASK[perm]) return cb(false);
+    const origin = originOf(details.requestingUrl);
+    if (!origin) return cb(false);
+    const kinds = permKinds(perm, details.mediaTypes);
+    const st = kinds.map((k) => permState(origin, k));
+    if (st.every((x) => x === true)) return cb(true);
+    if (st.some((x) => x === false)) return cb(false);
+    const ok = await askPermission({ origin, perm, kinds, wc, keep });
     cb(ok);
   });
-  ses.setPermissionCheckHandler((wc, perm, origin) => {
+  ses.setPermissionCheckHandler((wc, perm, origin, details) => {
     if (ALWAYS.has(perm)) return true;
-    for (const [k, v] of decisions) if (k.startsWith(`${origin}|${perm}|`)) return v;
-    return false;
+    if (permView && wc === permView.webContents) return perm === 'media';
+    const o = originOf(details?.requestingUrl || origin);
+    if (!o) return false;
+    if (perm === 'speaker-selection') return permState(o, 'audio') === true;
+    if (perm === 'media') {
+      const kinds = details?.mediaType === 'audio' || details?.mediaType === 'video' ? [details.mediaType] : ['audio', 'video'];
+      return kinds.some((k) => permState(o, k) === true);
+    }
+    return permState(o, perm) === true;
   });
 
   // Downloads go straight to ~/Downloads with a unique name.
@@ -3297,6 +3394,12 @@ function setupIpc() {
   ipcMain.handle('palette:query', async (e, q) => (fromPalette(e) ? paletteQuery(q || '') : []));
   ipcMain.handle('palette:suggest', async (e, q) => (fromPalette(e) ? suggestRows(String(q || '')) : []));
   ipcMain.on('palette:close', (e) => { if (fromPalette(e)) closePalette(); });
+  // The permission popup: its answer, and how tall it wants to be.
+  const fromPerm = (e) => !!permView && e.sender === permView.webContents;
+  ipcMain.on('perm:answer', (e, ok, devices) => { if (fromPerm(e) && permCurrent) permCurrent.done(!!ok, devices && typeof devices === 'object' ? devices : null); });
+  ipcMain.on('perm:size', (e, h) => { if (fromPerm(e) && Number.isFinite(h)) placePermission(Math.max(120, Math.min(h, 700))); });
+  // Which camera and microphone you picked, for the page's getUserMedia (tab preload).
+  ipcMain.on('perm:devices', (e) => { e.returnValue = originOf(e.sender.getURL()) ? permStore.devices : {}; });
   ipcMain.on('palette:go', (e, r) => {
     if (!fromPalette(e) || !r) return;
     closePalette();
