@@ -1,6 +1,6 @@
 {
   "name": "stratos",
-  "version": "1.3.66",
+  "version": "1.3.7",
   "description": "Stratos: calm interface, layered protection. A private browser for kids and students.",
   "main": "src/main/main.js",
   "scripts": {

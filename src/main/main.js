@@ -3407,7 +3407,15 @@ function setupIpc() {
   // Your choice: Settings › Calendar › "Stratos' look on Schoology".
   ipcMain.on('sc:wrap', (e) => {
     const on = !!fromSc(e) && settings.scWrap !== false;
-    e.returnValue = { on, css: on ? addons.bundle('schoology')?.css || '' : '' };
+    const ws = workspaces.find((w) => w.id === activeWs);
+    e.returnValue = { on, css: on ? addons.bundle('schoology')?.css || '' : '', theme: on ? { bg: settings.bg, accent: ws?.color || '#8b7cf6' } : null };
+  });
+  // Classes you'd rather not see on Schoology's home page.
+  ipcMain.handle('classes:hide', (e, id, on) => {
+    if (!fromSc(e) || !/^\d{1,15}$/.test(String(id))) return null;
+    schoology.hide(String(id), !!on);
+    pushClasses();
+    return classesState();
   });
   ipcMain.handle('sc:bundle', (e) => (fromSc(e) && settings.scWrap !== false ? addons.bundle('schoology')?.js || null : null));
   ipcMain.handle('classes:state', (e) => (fromSc(e) || fromGet(e) ? classesState() : null));

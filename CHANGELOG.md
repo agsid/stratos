@@ -3,6 +3,20 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.7
+- A new look for Schoology: your classes in a sidebar on the left (open it by pointing at
+  it), and a dock at the bottom for Home, Grades, Calendar, Notifications and Search
+  (Ctrl+K). Schoology's own top bar is gone, and its old look never flashes on screen.
+- Messages are a tab in the notifications popup, next to Notifications and Requests.
+- What if: on a class or the grades page, try scores and see your new grade, or what you
+  need on the next assignment to get the grade you want.
+- A class shows your grade, missing work and recently graded work beside the materials,
+  and its menu folds into one dropdown so the materials get the room.
+- Hide classes you don't want on Schoology's home page.
+- Schoology uses Stratos' background and your space's color.
+- On a phone-sized window, classes open from a dropdown at the top.
+- Essentials that aren't open show in grey.
+
 ## 1.3.66
 - Type "scho" in the search bar and Schoology comes up first: press Enter to go to your
   school's Schoology (or the tab you already have open).

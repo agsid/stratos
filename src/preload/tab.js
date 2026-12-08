@@ -154,8 +154,20 @@ if (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.schoology\.com\//i.test(location.href
     } catch { /* storage blocked */ }
     if (!classic) {
       if (w.css) webFrame.insertCSS(w.css);
+      // Stratos' own colors: the background you picked and this space's color.
+      const t = w.theme || {};
+      const okColor = (c) => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c);
+      const vars = [okColor(t.bg) && `--sx-bg:${t.bg}`, okColor(t.accent) && `--sx-accent:${t.accent}`].filter(Boolean);
+      if (vars.length) webFrame.insertCSS(`:root{${vars.join(';')}}`);
+      // Schoology's own look never shows: the page stays blank (your background) until the
+      // add-on has built Stratos' look, or for 3 s at most if something goes wrong.
+      webFrame.insertCSS(`html:not(.sx-ready) body{opacity:0!important}html{background:${okColor(t.bg) ? t.bg : '#141318'}!important}html.sx-ready body{transition:opacity .16s ease-out}`);
+      const reveal = () => document.documentElement.classList.add('sx-ready');
+      document.addEventListener('DOMContentLoaded', () => setTimeout(reveal, 3000), { once: true });
+      setTimeout(reveal, 8000);
       contextBridge.exposeInMainWorld('stratosClasses', {
         state: () => ipcRenderer.invoke('classes:state'),
+        hide: (id, on) => ipcRenderer.invoke('classes:hide', String(id), !!on),
         feed: (data) => ipcRenderer.invoke('classes:feed', data),
         onChange: (fn) => ipcRenderer.on('classes-changed', () => fn()),
       });
