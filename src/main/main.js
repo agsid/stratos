@@ -327,6 +327,20 @@ function setupPrivacy(ses) {
     return !!a && !!b && a !== b;
   };
 
+  // Which cookies sites set as Partitioned (by site and name, never their values), so they
+  // can be sent back from inside other sites. Kept across restarts.
+  const PART_FILE = path.join(USER, 'partitioned-cookies.json');
+  const partitioned = new Set();
+  try { for (const k of JSON.parse(fs.readFileSync(PART_FILE, 'utf8'))) if (typeof k === 'string') partitioned.add(k); } catch { /* none yet */ }
+  let partTimer = null;
+  const rememberPartitioned = (host, name) => {
+    if (!host || !name || partitioned.has(`${host}|${name}`)) return;
+    partitioned.add(`${host}|${name}`);
+    while (partitioned.size > 5000) partitioned.delete(partitioned.values().next().value);
+    clearTimeout(partTimer);
+    partTimer = setTimeout(() => { try { fs.writeFileSync(PART_FILE, JSON.stringify([...partitioned])); } catch { /* read-only */ } }, 1000);
+  };
+
   ses.webRequest.onBeforeSendHeaders((d, cb) => {
     const h = d.requestHeaders;
     if (settings.gpc) h['Sec-GPC'] = '1';
@@ -343,7 +357,14 @@ function setupPrivacy(ses) {
       h['sec-ch-ua-platform'] = CH_PLATFORM;
     }
     if (d.resourceType !== 'mainFrame' && thirdParty(d)) {
-      for (const k of Object.keys(h)) if (k.toLowerCase() === 'cookie') delete h[k];
+      // Only cookies the site set as Partitioned go along: they live inside the site you're
+      // on and can't follow you to other sites (what Chrome and Brave allow too).
+      const host = hostOf(d.url);
+      for (const k of Object.keys(h)) {
+        if (k.toLowerCase() !== 'cookie') continue;
+        const keep = String(h[k]).split(/;\s*/).filter((c) => partitioned.has(`${host}|${c.split('=')[0]}`));
+        if (keep.length) h[k] = keep.join('; '); else delete h[k];
+      }
     }
     cb({ requestHeaders: h });
   });
@@ -351,7 +372,13 @@ function setupPrivacy(ses) {
   ses.webRequest.onHeadersReceived((d, cb) => {
     if (d.resourceType === 'mainFrame' || !d.responseHeaders || !thirdParty(d)) return cb({});
     const h = d.responseHeaders;
-    for (const k of Object.keys(h)) if (k.toLowerCase() === 'set-cookie') delete h[k];
+    const host = hostOf(d.url);
+    for (const k of Object.keys(h)) {
+      if (k.toLowerCase() !== 'set-cookie') continue;
+      const keep = [].concat(h[k]).filter((c) => /;\s*partitioned\s*(;|$)/i.test(c) && /;\s*secure\s*(;|$)/i.test(c));
+      for (const c of keep) rememberPartitioned(host, String(c).split('=')[0].trim());
+      if (keep.length) h[k] = keep; else delete h[k];
+    }
     cb({ responseHeaders: h });
   });
 
