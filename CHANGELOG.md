@@ -3,7 +3,9 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
-## 1.3.7
+## 1.3.70
+- Sites that check for bots (Cloudflare and others) no longer flag Stratos: it now sends the
+  same browser details with each request that Chrome does.
 - A new look for Schoology: your classes in a sidebar on the left (open it by pointing at
   it), and a dock at the bottom for Home, Grades, Calendar, Notifications and Search
   (Ctrl+K). Schoology's own top bar is gone, and its old look never flashes on screen.
