@@ -3,6 +3,14 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.71
+- Mic and camera: when a site asks, a new popup lets you pick which mic and camera to use,
+  with a live mic level and a camera preview. Allow now sticks, so calls work right away.
+- Claude artifacts and other pages that embed another site load again, instead of saying
+  "This browser isn't supported" (Stratos now keeps the private, per-site cookies Chrome does).
+- Stronger ad blocking: ad boxes that slip past the blocker are now hidden on every site.
+  YouTube videos play without ads.
+
 ## 1.3.70
 - Sites that check for bots (Cloudflare and others) no longer flag Stratos: it now sends the
   same browser details with each request that Chrome does.
