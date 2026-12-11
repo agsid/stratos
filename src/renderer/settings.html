@@ -198,6 +198,7 @@
     .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
     .cls { display: flex; align-items: center; gap: 8px; }
     .cls .field { flex: 1; min-width: 0; }
+    .cls select.lunch { flex: 0 0 auto; width: 128px; }
     .cls input[type=color] { width: 26px; height: 26px; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
     .off { display: flex; align-items: center; gap: 8px; }
     .off .field[type=text] { flex: 1; }
@@ -582,7 +583,7 @@
           <div class="seg" id="todaySeg"></div>
         </div>
         <div class="row col" id="classesRow">
-          <div class="label"><b>Classes</b><small>Name each block and pick its color.</small></div>
+          <div class="label"><b>Classes</b><small>Name each block, pick its color and its lunch wave. Stratos guesses the wave from the class's department.</small></div>
           <div class="grid2" id="classList"></div>
         </div>
         <div class="row col" id="daysOffRow">
@@ -695,6 +696,10 @@
         <div class="row">
           <div class="label"><b>Everything Stratos can do</b><small>Every feature, how to use it, and the keyboard shortcuts.</small></div>
           <a class="btn" href="stratos://features/" style="text-decoration:none;display:inline-grid;place-items:center">All features</a>
+        </div>
+        <div class="row">
+          <div class="label"><b>Open source</b><small>Stratos is free and open source (MIT). It's built on Chromium and Electron. Ad blocking uses Ghostery's open-source blocker with the uBlock Origin, EasyList and EasyPrivacy filter lists, made by their volunteers.</small></div>
+          <a class="btn" href="https://github.com/agsid/stratos#credits" target="_blank" style="text-decoration:none;display:inline-grid;place-items:center">Credits</a>
         </div>
       </div>
     </section>
@@ -1029,6 +1034,18 @@
           name.onchange = async () => { await api.schoolEdit({ classes: [{ key: c.key, name: name.value }] }); };
           name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
           row.append(col, name);
+          // Lunch wave: picked from the class's department unless you choose one.
+          if (SC.lunchByClass && c.key !== 'adv') {
+            const lw = el('select', 'field lunch');
+            lw.title = 'Lunch wave';
+            const opt = (v, t) => { const o = el('option', '', t); o.value = v; lw.append(o); };
+            opt('auto', c.guessWave ? `Lunch ${c.guessWave} (auto)` : 'Lunch: pick');
+            for (let w = 1; w <= 5; w++) opt(String(w), `Lunch ${w}`);
+            opt('none', 'No lunch');
+            lw.value = c.lunchWave == null ? 'auto' : String(c.lunchWave);
+            lw.onchange = async () => { const v = lw.value; await api.schoolEdit({ classes: [{ key: c.key, lunchWave: /^\d$/.test(v) ? Number(v) : v }] }); lw.blur(); };
+            row.append(lw);
+          }
           list.append(row);
         }
       }
@@ -1397,7 +1414,10 @@
       const btn = $('#updBtn');
       const when = st.checked ? ` · checked ${new Date(st.checked).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
       btn.hidden = false; btn.disabled = false; btn.textContent = 'Check now';
-      if (st.status === 'unsupported') {
+      if (st.status === 'store') {
+        note.textContent = 'Stratos updates through the Microsoft Store.';
+        btn.hidden = true;
+      } else if (st.status === 'unsupported') {
         note.textContent = 'This copy can\'t update itself (portable or developer build). Install Stratos from the download page to get automatic updates.';
         btn.hidden = true;
       } else if (st.status === 'checking') { note.textContent = 'Checking for updates…'; btn.disabled = true; }

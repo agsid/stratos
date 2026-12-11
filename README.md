@@ -52,3 +52,11 @@ build/                  app icons and the Linux install script
 ```
 
 User data (settings, history, filter cache) lives in `~/.config/Stratos` (Linux) or `%APPDATA%\Stratos` (Windows).
+
+## Credits
+
+Stratos is built on open-source work:
+
+- [Chromium](https://www.chromium.org/) and [Electron](https://www.electronjs.org/)
+- Ad blocking: [Ghostery's adblocker](https://github.com/ghostery/adblocker) (MPL-2.0), using the [uBlock Origin](https://github.com/uBlockOrigin/uAssets) filter lists (GPL-3.0), [EasyList and EasyPrivacy](https://easylist.to/)
+- Chrome extensions: [electron-chrome-extensions and electron-chrome-web-store](https://github.com/samuelmaddock/electron-browser-shell)

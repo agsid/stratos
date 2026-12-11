@@ -5,6 +5,7 @@
 // (NSIS) and the Linux AppImage. On a Mac, Stratos isn't signed by an Apple developer account,
 // so it can't replace itself: it checks the same releases and offers the new download instead.
 // Other builds (portable, unpacked dir, `npm start`) are told they can't update themselves.
+// The Microsoft Store copy is updated by the Store, so it doesn't check at all.
 const { app, net, shell } = require('electron');
 
 const REPO = 'agsid/stratos';
@@ -51,6 +52,7 @@ const macMode = () => process.platform === 'darwin' && app.isPackaged && !proces
 
 function init(onChange) {
   notify = onChange || notify;
+  if (process.windowsStore) { set({ status: 'store' }); return; }
   if (macMode()) {
     setTimeout(checkMac, 15000);
     timer = setInterval(checkMac, 4 * 3600 * 1000);
@@ -77,6 +79,7 @@ function init(onChange) {
 }
 
 function check() {
+  if (process.windowsStore) return;
   if (macMode()) { checkMac(); return; }
   if (!updater || ['checking', 'downloading', 'ready'].includes(state.status)) return;
   updater.checkForUpdates().catch(() => { /* reported through 'error' */ });

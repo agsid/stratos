@@ -12,7 +12,8 @@
     "dist:mac": "npm run build:ui && node build/pack-addons.js && electron-builder --mac dmg --universal --publish never",
     "install:linux": "npm run dist:linux && sh build/install-linux.sh",
     "release": "npm version patch -m 'Stratos %s' && git push --follow-tags",
-    "pack:addons": "node build/pack-addons.js"
+    "pack:addons": "node build/pack-addons.js",
+    "dist:store": "npm run build:ui && node build/pack-addons.js && electron-builder --win appx --x64 --publish never"
   },
   "type": "commonjs",
   "dependencies": {
@@ -100,6 +101,19 @@
       "artifactName": "Stratos-Setup.exe",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
+    },
+    "appx": {
+      "identityName": "TODO.Stratos",
+      "publisher": "CN=TODO",
+      "publisherDisplayName": "Sid Ag",
+      "displayName": "Stratos",
+      "applicationId": "Stratos",
+      "backgroundColor": "#0e1729",
+      "languages": [
+        "en-US"
+      ],
+      "customExtensionsPath": "build/appx-extensions.xml",
+      "artifactName": "Stratos.msix"
     },
     "publish": [
       {

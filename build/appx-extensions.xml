@@ -1,0 +1,20 @@
+<!-- Store (MSIX) build only: lets Windows offer Stratos as the browser for links and web pages. -->
+          <uap:Extension Category="windows.protocol">
+            <uap:Protocol Name="http" Parameters="&quot;%1&quot;">
+              <uap:DisplayName>Stratos</uap:DisplayName>
+            </uap:Protocol>
+          </uap:Extension>
+          <uap:Extension Category="windows.protocol">
+            <uap:Protocol Name="https" Parameters="&quot;%1&quot;">
+              <uap:DisplayName>Stratos</uap:DisplayName>
+            </uap:Protocol>
+          </uap:Extension>
+          <uap:Extension Category="windows.fileTypeAssociation">
+            <uap:FileTypeAssociation Name="html" Parameters="&quot;%1&quot;">
+              <uap:DisplayName>Stratos HTML Document</uap:DisplayName>
+              <uap:SupportedFileTypes>
+                <uap:FileType>.html</uap:FileType>
+                <uap:FileType>.htm</uap:FileType>
+              </uap:SupportedFileTypes>
+            </uap:FileTypeAssociation>
+          </uap:Extension>

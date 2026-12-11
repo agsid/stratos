@@ -70,10 +70,37 @@ function wiltonShort(rows) {
   });
 }
 
+// WHS lunch waves (semester 1, 2026-27). Lunch happens inside the long third block, and the
+// wave depends on the department of the class you have then. The school lists only the
+// departments, so the times are worked out: waves 1, 2, 4 and 5 split the block into four
+// equal parts, and wave 3 runs from the middle of wave 2 to the middle of wave 4.
+const WILTON_WAVES = [
+  [4, /\b(10|10th|II)\b.*english|english.*\b(10|10th|II)\b|\bap\b.*(u\.?s\.?|united states|american) history|apush/i],
+  [3, /support|executive function|literacy seminar|accel(erated)? reading|resource|learning (center|lab)|study skills/i],
+  [1, /scien|biolog|chemi|physic|earth|environment|anatomy|astronom|forensic|marine|music|band|orchestra|chorus|choir|jazz|theat|drama|tech|engineer|computer|robot|cod(e|ing)|programming|family|consumer|culinary|foods?\b|nutrition|child dev|fashion/i],
+  [4, /spanish|french|latin|chinese|mandarin|italian|german|japanese|world language|\basl\b|sign language|business|accounting|marketing|financ|entrepreneur|\blaw\b/i],
+  [2, /english|literature|writing|journalism|composition|social studies|history|government|civics|economics|psycholog|sociolog|geograph|world (cultures|affairs)/i],
+  [5, /\bpe\b|phys(ical)? ed|fitness|wellness|health|\bart\b|art \d|studio art|ceramic|drawing|painting|photo|sculpt|math|algebra|geometry|calculus|statistic|trig/i],
+];
+function guessWave(name) {
+  const n = String(name || '');
+  if (/^block \d+$/i.test(n.trim())) return 0;
+  for (const [w, re] of WILTON_WAVES) if (re.test(n)) return w;
+  return 0;
+}
+// The lunch inside a block [start, end) for a wave (1-5), as [start, end].
+function waveTimes(start, end, wave) {
+  const q = (end - start) / 4;
+  const at = (x) => Math.round(start + x * q);
+  if (wave === 3) return [at(1.5), at(2.5)];
+  const seg = { 1: 0, 2: 1, 4: 2, 5: 3 }[wave];
+  return [at(seg), at(seg + 1)];
+}
+
 // Wilton Public Schools 2026-27 calendar (approved 5.7.2026), for the high school: days with
 // no school for students, WHS shortened days, and the last day.
 const WPS_CALENDAR = {
-  rev: 3,
+  rev: 4,
   yearEnd: '2027-06-11',
   daysOff: [
     ['2026-06-12', '2026-08-24', 'Summer break'],
@@ -127,7 +154,7 @@ function wilton() {
       name: 'Wilton High School', weekdays: [0, 1, 2, 3, 4], schoolDaysOnly: true,
       rotationLength: 4, rotationStep: -1, dayLabels: letters, anchorDate: '2026-11-16', anchorDay: 2,
       classPeriodCount: 5, dayMap, schedules, daysOff: WPS_CALENDAR.daysOff.map((x) => ({ ...x })), yearEnd: WPS_CALENDAR.yearEnd, advisoryEnabled: true,
-      advisoryWeekday: WILTON_ADV_WEEKDAY, wiltonRev: WPS_CALENDAR.rev, advisoryClass: 'adv', shortDays: [...WPS_CALENDAR.shortDays], lunch: { enabled: false, classSlot: 4, waves: [], wavePerDay: [0] },
+      advisoryWeekday: WILTON_ADV_WEEKDAY, wiltonRev: WPS_CALENDAR.rev, advisoryClass: 'adv', shortDays: [...WPS_CALENDAR.shortDays], lunch: { enabled: true, byClass: true, minBlock: 100 },
     },
     classes,
     plans,
@@ -164,7 +191,9 @@ function addWpsCalendar(d, base) {
   for (const [k, v] of Object.entries(base.school.schedules)) if (k.startsWith('short')) schedules[k] = v;
   // Known letter days (confirmed by students) join any you've set with "Today is…".
   const dayMap = { ...base.school.dayMap, ...(d.school.dayMap || {}) };
-  return { ...d, school: { ...d.school, daysOff, shortDays, schedules, dayMap, yearEnd: d.school.yearEnd || WPS_CALENDAR.yearEnd, wiltonRev: WPS_CALENDAR.rev } };
+  // Lunch waves (rev 4): on, picked per class from its department.
+  const lunch = d.school.lunch?.byClass ? d.school.lunch : { ...base.school.lunch };
+  return { ...d, school: { ...d.school, daysOff, shortDays, schedules, dayMap, lunch, yearEnd: d.school.yearEnd || WPS_CALENDAR.yearEnd, wiltonRev: WPS_CALENDAR.rev } };
 }
 
 function normalize(data) {
@@ -255,6 +284,9 @@ function classForSlot(data, d, slot) {
   return plan && slot > 0 && slot <= plan.slots.length ? classByKey(data, plan.slots[slot - 1]) : null;
 }
 
+// A class's lunch wave: the one you picked, else a guess from its name (0 = no lunch shown).
+const lunchWave = (c) => (c.lunchWave === 'none' ? 0 : Number(c.lunchWave) >= 1 && Number(c.lunchWave) <= 5 ? Number(c.lunchWave) : guessWave(c.name));
+
 function periodsFor(data, d) {
   const dt = dayType(data, d);
   if (dt === 'off') return [];
@@ -276,6 +308,18 @@ function periodsFor(data, d) {
     if (p.kind === 'class' && p.slot) {
       const c = classForSlot(data, d, p.slot);
       if (c) Object.assign(q, { name: c.name, classKey: c.key, color: c.colorHex, room: c.room || null, teacher: c.teacher || null });
+      // Lunch by class: the long block splits into class, lunch (your wave) and class.
+      if (lunch.enabled && lunch.byClass && c && p.end - p.start >= (lunch.minBlock || 100)) {
+        const wave = lunchWave(c);
+        if (wave) {
+          const [ls, le] = waveTimes(p.start, p.end, wave);
+          const meal = { name: `Lunch (wave ${wave})`, start: ls, end: le, kind: 'lunch', classKey: null, color: '#8B949E', wave };
+          if (ls > p.start) out.push({ ...q, end: ls });
+          out.push(meal);
+          if (le < p.end) out.push({ ...q, start: le });
+          continue;
+        }
+      }
       if (wavesOn && p.slot === lunch.classSlot) {
         const per = lunch.wavePerDay?.length ? lunch.wavePerDay[(dn - 1) % lunch.wavePerDay.length] : 0;
         const w = lunch.waves[Math.min(per, lunch.waves.length - 1)];
@@ -475,4 +519,4 @@ const PRESETS = {
   wilton: { name: 'Wilton High School', powerschool: 'wilton.powerschool.com', schedule: '/guardian/myschedule.html', schoology: 'wilton.schoology.com' },
 };
 
-module.exports = { WILTON_REV: WPS_CALENDAR.rev, periodsFor, PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };
+module.exports = { guessWave, lunchWave, WILTON_REV: WPS_CALENDAR.rev, periodsFor, PRESETS, parsePowerSchool, fromCourses, appDataFile, wilton, normalize, nowState, dayNumber, dayLabel, isSchoolDay, iso, PALETTE };

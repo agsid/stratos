@@ -1397,6 +1397,8 @@ function schoolEdit(a) {
       if (!cur) continue;
       if (typeof c.name === 'string' && c.name.trim()) cur.name = c.name.trim().slice(0, 40);
       if (isColor(c.colorHex)) cur.colorHex = c.colorHex;
+      if (c.lunchWave === 'auto') delete cur.lunchWave;
+      else if (c.lunchWave === 'none' || [1, 2, 3, 4, 5].includes(c.lunchWave)) cur.lunchWave = c.lunchWave;
     }
   }
   if (Array.isArray(a.daysOff)) {
@@ -1418,7 +1420,8 @@ function schoolInfo() {
   return {
     file: SCHOOL_FILE, editable: true, imported: data?.imported || null,
     school: data && { name: data.school.name, dayLabels: data.school.dayLabels || [], daysOff: data.school.daysOff || [] },
-    classes: data ? data.classes : [],
+    classes: data ? data.classes.map((c) => ({ ...c, guessWave: school.guessWave(c.name) })) : [],
+    lunchByClass: !!(data?.school.lunch?.enabled && data.school.lunch.byClass),
     state: schoolState(),
   };
 }
@@ -1799,6 +1802,11 @@ async function makeDefaultBrowser() {
     await run('xdg-settings', ['set', 'default-web-browser', 'stratos.desktop']);
     await run('xdg-mime', ['default', 'stratos.desktop', 'x-scheme-handler/http', 'x-scheme-handler/https', 'text/html']);
     return (await isDefaultBrowser()) ? { ok: true } : { error: 'Your desktop didn\'t accept the change. Pick Stratos in your system settings under Default Applications.' };
+  }
+  // The Store copy registers itself as a browser through its package; Windows only needs asking.
+  if (process.platform === 'win32' && process.windowsStore) {
+    await shell.openExternal('ms-settings:defaultapps').catch(() => {});
+    return { opened: true };
   }
   if (process.platform === 'win32') {
     const exe = process.execPath;
