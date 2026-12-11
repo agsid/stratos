@@ -3,6 +3,14 @@
 All notable changes to Stratos (called Drift before 1.1.0). Stratos shows the newest entry in
 Settings › About, and after it updates itself it tells you what changed.
 
+## 1.3.72
+- Lunch waves: on the day a class is in the long third block, your schedule shows when you
+  have lunch (class, then lunch, then class). Stratos picks the wave from the class's
+  department, and you can change it in Settings › School.
+- Short days say there's no lunch, on the new tab page, in the buddy, and the day before.
+- Settings › About lists the open-source projects Stratos is built on, including the uBlock
+  Origin, EasyList and EasyPrivacy filter lists its ad blocker uses.
+
 ## 1.3.71
 - Mic and camera: when a site asks, a new popup lets you pick which mic and camera to use,
   with a live mic level and a camera preview. Allow now sticks, so calls work right away.

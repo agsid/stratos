@@ -59,6 +59,9 @@ jobs:
   # The Microsoft Store package (MSIX). It isn't attached to the GitHub release: download it
   # from this run's artifacts and upload it in Partner Center, which signs it for the Store.
   store:
+    # Only by hand for now (Actions › Release › Run workflow), until the Partner Center
+    # identity is filled in under "appx" in package.json.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
