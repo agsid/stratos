@@ -1430,7 +1430,7 @@ const clockOf = (min) => { const h = Math.floor(min / 60); return `${((h + 11) %
 // One line about school for the buddy's home card.
 function schoolSummary(st) {
   if (!st) return null;
-  const day = st.dayLabel ? `${st.dayLabel} day` : '';
+  const day = st.dayLabel ? `${st.dayLabel} day${st.noLunch ? ' (short, no lunch)' : ''}` : '';
   if (st.state === 'in') return `${st.current?.name || 'Class'} until ${clockOf(st.current.end)}${st.next ? ` · then ${st.next.name}` : ' · last class!'}`;
   if (st.state === 'between') return `${st.next?.name || 'Class'} starts at ${clockOf(st.next.start)}`;
   if (st.state === 'before') return `${day ? `${day} · ` : ''}school starts at ${clockOf(st.next.start)} with ${st.next.name}`;
@@ -1438,7 +1438,7 @@ function schoolSummary(st) {
   const nd = new Date(`${st.nextDate}T00:00`);
   const tomorrow = school.iso(new Date(Date.now() + 864e5)) === st.nextDate;
   const when = tomorrow ? 'Tomorrow' : nd.toLocaleDateString('en-US', { weekday: 'long' });
-  return `${st.state === 'after' ? 'School\'s done for today 🎉' : 'No school today'} · ${when} is ${st.nextLabel ? `a ${st.nextLabel} day` : 'a school day'}`;
+  return `${st.state === 'after' ? 'School\'s done for today 🎉' : 'No school today'} · ${when} is ${st.nextLabel ? `a ${st.nextLabel} day` : 'a school day'}${st.nextNoLunch ? ' (short day, no lunch)' : ''}`;
 }
 async function pushSchool() {
   const st = schoolState();

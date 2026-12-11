@@ -350,7 +350,9 @@ function nowState(data, now = new Date()) {
   const st = {
     state: 'off', current: null, next: null, seconds: 0, progress: 0,
     periods: ps.map(slim), dayLabel: ps.length ? dayLabel(data, dayNumber(data, d)) : null,
-    dayType: dayType(data, d), school: data.school.name, nextDate: null, nextLabel: null, nextFirst: null,
+    dayType: dayType(data, d), school: data.school.name, nextDate: null, nextLabel: null, nextFirst: null, nextDayType: null,
+    // Shortened days end before lunch, so there's none (when the school has lunch waves).
+    noLunch: !!(data.school.lunch?.enabled && dayType(data, d) === 'short'), nextNoLunch: false,
   };
   if (ps.length) {
     if (secs < ps[0].start * 60) return { ...st, state: 'before', next: slim(ps[0]), seconds: ps[0].start * 60 - secs };
@@ -371,6 +373,8 @@ function nowState(data, now = new Date()) {
     st.nextDate = iso(nd);
     st.nextLabel = nps.length ? dayLabel(data, dayNumber(data, nd)) : null;
     st.nextFirst = slim(nps[0]) || null;
+    st.nextDayType = dayType(data, nd);
+    st.nextNoLunch = !!(data.school.lunch?.enabled && st.nextDayType === 'short');
   }
   return st;
 }

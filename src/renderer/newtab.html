@@ -78,6 +78,8 @@
     .school li.cur { opacity: 1; background: rgba(255,255,255,.06); }
     .school li.past { opacity: .3; }
     .school li i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .school li.note { font-style: italic; opacity: .45; }
+    .school li.note i { background: none; border: 1.5px solid rgba(255,255,255,.35); }
     .school li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .school li time { font-variant-numeric: tabular-nums; opacity: .8; }
   </style>
@@ -214,14 +216,15 @@
       else {
         const nd = sch.nextDate ? new Date(`${sch.nextDate}T00:00`) : null;
         title = sch.state === 'after' ? 'School\'s out' : 'No school today';
-        sub = nd ? `Next: ${nd.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}${sch.nextLabel ? ` · ${sch.nextLabel} day` : ''}` : '';
+        sub = nd ? `Next: ${nd.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}${sch.nextLabel ? ` · ${sch.nextLabel} day` : ''}${sch.nextNoLunch ? ' · short day, no lunch' : ''}` : '';
       }
+      if (sch.noLunch && ['in', 'between', 'before'].includes(sch.state)) sub += ' · Short day, no lunch';
       const label = sch.dayLabel || (sch.state === 'off' || sch.state === 'after' ? (sch.nextLabel || '–') : '–');
       const pct = sch.state === 'in' ? Math.min(100, ((nowMin - sch.current.start) / (sch.current.end - sch.current.start)) * 100) : 0;
       const list = (sch.periods || []).map((p) => {
         const cls = sch.current && p.start === sch.current.start ? 'cur' : p.end <= nowMin ? 'past' : '';
         return `<li class="${cls}"><i style="background:${esc(p.color || 'rgba(255,255,255,.3)')}"></i><span>${esc(p.name)}</span><time>${hhmm(p.start)}–${hhmm(p.end)}</time></li>`;
-      }).join('');
+      }).join('') + (sch.noLunch && sch.periods?.length ? '<li class="note"><i></i><span>No lunch today (short day)</span><time></time></li>' : '');
       box.innerHTML = `<div class="top"><div class="day" title="${esc(sch.school)}">${esc(label)}</div>`
         + `<div class="now"><b>${esc(title)}</b><span>${esc(sub)}</span></div>`
         + (showLeft ? `<div class="left">${leftTxt}</div>` : '') + '</div>'
