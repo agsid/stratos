@@ -16,7 +16,8 @@ those versions only.
    You may download the compiled Stratos app from an official source
    (stratos.sidagrawal.com, github.com/agsid/stratos or the
    Microsoft Store), install it on devices you own or control, and use it for
-   personal, educational or internal business use.
+   personal, educational or internal business use. You may also write mods
+   for Stratos as described in section 10.
 
 3. What you may not do
    Unless the owner has agreed in writing, you may not:
@@ -64,5 +65,13 @@ those versions only.
 9. Other terms
    If a court finds any part of this license can't be enforced, the rest
    still applies. Not enforcing a term is not giving it up.
+
+10. Mods
+   You may write add-ons for Stratos ("mods") that use only the mod API
+   published at stratos.sidagrawal.com/developers, and send them in to be
+   listed, under the rules on that page. A mod is not part of the Software:
+   its author owns it, and the restrictions in section 3 don't apply to
+   writing it, as long as it contains no part of the Software. This doesn't
+   let anyone copy, change or redistribute the Software itself.
 
 Permission requests: https://stratos.sidagrawal.com/feedback
