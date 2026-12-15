@@ -1,0 +1,68 @@
+Stratos™
+Copyright (c) 2026 Sid Ag. All rights reserved.
+
+This license covers Stratos version 1.3.74 and later: the source code, the
+compiled app, its add-ons, artwork, icons, the Stratos name and logo, and the
+documentation (together, "the Software"). Versions before 1.3.74 were
+published under the MIT License, and that license still applies to copies of
+those versions only.
+
+1. Ownership
+   The Software is owned by Sid Ag and protected by copyright law and
+   international treaties. It is licensed, not sold. Every right not given to
+   you in writing here is kept by the owner.
+
+2. What you may do
+   You may download the compiled Stratos app from an official source
+   (stratos.sidagrawal.com, github.com/agsid/stratos or the
+   Microsoft Store), install it on devices you own or control, and use it for
+   personal, educational or internal business use.
+
+3. What you may not do
+   Unless the owner has agreed in writing, you may not:
+   a. copy, publish, share or host the source code, in whole or in part;
+   b. modify the Software or make works based on it, including forks, clones,
+      ports, themes or apps that copy its design, features or code;
+   c. decompile, unpack, disassemble or reverse engineer the Software, except
+      where the law allows it in spite of this term;
+   d. sell, rent, lend, sublicense, or redistribute the Software or any part
+      of it, including in bundles or on other download sites;
+   e. remove or change any copyright, license or ownership notice;
+   f. use the Stratos name, logo, buddy or artwork, or a confusingly similar
+      name or look, for another product or in a way that suggests the owner
+      endorses it (see TRADEMARKS.md);
+   g. use the Software or its source code to train, test or build machine
+      learning or AI models;
+   h. get around any technical limits in the Software or help anyone else do
+      any of the above.
+
+4. Source code
+   The source code is confidential. If you have access to it (for example as
+   a collaborator), you may use it only to work on Stratos for the owner, and
+   you may not share it or keep copies after that work ends.
+
+5. Third-party software
+   Stratos includes open-source components (such as Chromium and Electron)
+   that are licensed under their own terms, listed in THIRD-PARTY-NOTICES.md
+   and shipped with the app. Those terms apply to those components, and
+   nothing in this license limits your rights under them.
+
+6. Ending this license
+   This license ends automatically if you break any of its terms. When it
+   ends, you must stop using the Software and delete every copy you have.
+
+7. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+8. Limit of liability
+   TO THE FULLEST EXTENT THE LAW ALLOWS, THE OWNER IS NOT LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+9. Other terms
+   If a court finds any part of this license can't be enforced, the rest
+   still applies. Not enforcing a term is not giving it up.
+
+Permission requests: https://stratos.sidagrawal.com/feedback
